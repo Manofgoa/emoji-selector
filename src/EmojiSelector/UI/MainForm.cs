@@ -1744,15 +1744,10 @@ internal sealed class MainForm : Form
         this.FocusSearchBox();
     }
 
-    // The one place told an emoji was used: its counter goes up — the frequent tab hidden too. A special character is
-    // not counted.
+    // The one place told an emoji was used: its counter goes up — the frequent tab hidden too, a special character
+    // included.
     private void OnEmojiUsed(Emoji emoji)
     {
-        if (emoji.IsText)
-        {
-            return;
-        }
-
         this.usage.Record(emoji.Text);
         if (this.showFrequent)
         {
@@ -1763,12 +1758,12 @@ internal sealed class MainForm : Form
     // The frequent section while shown, none while hidden.
     private List<EmojiCategory> CreateFrequentSections() => this.showFrequent ? [this.CreateFrequentCategory()] : [];
 
-    // The frequent tab: the emojis used most, from the counters, each with its use count under it. One the catalog no
-    // longer has is left out, and so is a special character. Its "…" button hides it.
+    // The frequent tab: the emojis and special characters used most, from the counters, each with its use count under
+    // it. One the catalog and the special characters' file no longer have is left out. Its "…" button hides it.
     private EmojiCategory CreateFrequentCategory()
     {
         List<Emoji> emojis = this.usage.MostUsed().Select(text => this.emojisByText.GetValueOrDefault(text))
-            .OfType<Emoji>().Where(emoji => !emoji.IsText).ToList();
+            .OfType<Emoji>().ToList();
         List<string> counts = emojis.Select(emoji => this.usage.CountOf(emoji.Text))
             .Select(count => count > MaxShownCount ? $"{MaxShownCount}+" : count.ToString(CultureInfo.InvariantCulture))
             .ToList();
