@@ -1651,8 +1651,10 @@ internal sealed class MainForm : Form
         }
         else
         {
-            // The special characters before the catalog: on a tie, tm gives ™ before the emoji ™️.
-            this.grid.ShowSearchResults(EmojiSearch.Find([.. this.ShownSpecialSections(), .. this.categories], text, this.synonyms));
+            // The special characters before the catalog: on a tie, tm gives ™ before the emoji ™️. The used ones
+            // first, the most used first — not in near mode above, which keeps the best match first.
+            this.grid.ShowSearchResults(EmojiSearch.Find(
+                [.. this.ShownSpecialSections(), .. this.categories], text, this.synonyms, this.usage.UseOrder()));
             this.tabStrip.Greyed = true;
         }
     }
