@@ -51,6 +51,11 @@ Today `MainForm.OnEmojiUsed` returns for `IsText`, and `CreateFrequentCategory` 
   among the used ones, the **order of the frequent tab** — the most used first, the most recently used first
   between equals (`EmojiUsage.MostUsed`). Then the current keys, unchanged.
 - **Unused** emojis keep the current ranking among themselves.
+- **Both lists**: `Direct` (*Search results*) and `ViaSynonyms` (*Synonyms*) are ranked the same way, each on its
+  own — a used synonym match stays in the *Synonyms* section, first in it.
+- **No threshold**: one use is enough; an accidental one is undone by `Remove from frequently used`.
+- **Near mode is left out**: `OnSearchTextChanged` builds `nearMatches` with `Find` **without** the use order —
+  `n:c` still jumps to the best text match (©) first, F3 then through the rest in today's order.
 - `c` → **Ç** first once used (more than © if © is used less), then the other used matches, then © ¢ °C… as
   today.
 - The counters are the **base emoji's** (RULES.md § Skin Tones: a use of 👍🏽 counts for 👍): the search, which
@@ -88,6 +93,8 @@ describes for the search.
 | A used emoji matching worse comes before an unused one matching better (`c`: Ç used → before ©) | `EmojiSearch.Find` by reflection, with a use order | — (no test project) |
 | Among used ones: most used first, then most recent | `EmojiSearch.Find` by reflection | — |
 | `null` use order → today's ranking, unchanged | `EmojiSearch.Find` by reflection | — |
+| The *Synonyms* list ranks its used emojis first too | `EmojiSearch.Find` by reflection, with synonyms | — |
+| Near mode ignores the use (`n:c` → © first even with Ç used) | By hand, or `MainForm` in its own process | — |
 | A special character inserted is counted and shown in the frequent section | By hand: insert Ç, look at the frequent tab | — |
 
 ---
@@ -100,12 +107,11 @@ describes for the search.
   the current ranking
 - [x] ~~Do the search results show the use counts?~~ → **No**, only the order changes
 - [x] ~~Do the special characters appear in the frequent tab?~~ → **Yes** (user request, 2026-11-09)
-- [ ] Does the **Synonyms** section follow the same rule (the used ones first inside it)? Proposed: yes — one
-  ranking for both lists.
-- [ ] **Near mode** (`n:c`): its first match follows the new order, so the selection jumps to the most used match
-  (Ç) rather than the best text match (©). Proposed: yes — F3 then goes through the rest.
-- [ ] **One use is enough** to be boosted, even an accidental one, until `Remove from frequently used`? Proposed:
-  yes — no threshold, the user already has the removal.
+- [x] ~~Does the **Synonyms** section follow the same rule (the used ones first inside it)?~~ → **Yes**, one
+  ranking for both lists
+- [x] ~~**Near mode** (`n:c`): does its first match follow the new order?~~ → **No**, near mode keeps today's
+  ranking — the best text match first
+- [x] ~~**One use is enough** to be boosted, even an accidental one?~~ → **Yes**, no threshold
 
 ---
 
@@ -126,6 +132,14 @@ Initial design from the user's request (search `c`: Ç used often, not first) an
   whole word of its name — a tie-breaker inside a tier would leave © first.
 - No use counts in the results.
 - Exploration done directly (one chained question: ranking → counters → frequent section), no subagent.
+
+### Iteration 2 — 2026-11-09
+
+The three remaining questions answered:
+
+- The *Synonyms* section ranks its used emojis first too, like *Search results*.
+- **Near mode keeps today's ranking** (proposal declined): `nearMatches` is built without the use order.
+- No threshold: one use is enough.
 
 ---
 
@@ -152,9 +166,9 @@ Questions asked by the agent during design, with user responses.
 | 2 | How strong is the use in the search ranking? | Used first (whatever the match tier) | 2026-11-09 |
 | 3 | Do the search results show the use counts? | No | 2026-11-09 |
 | 4 | Is the subject simple or tricky / long? | Simple | 2026-11-09 |
-| 5 | Does the Synonyms section rank the used ones first too? | | 2026-11-09 |
-| 6 | Does near mode jump to the most used match first? | | 2026-11-09 |
-| 7 | Is one use enough to be boosted? | | 2026-11-09 |
+| 5 | Does the Synonyms section rank the used ones first too? | Yes | 2026-11-09 |
+| 6 | Does near mode jump to the most used match first? | No — near mode keeps today's ranking | 2026-11-09 |
+| 7 | Is one use enough to be boosted? | Yes, no threshold | 2026-11-09 |
 
 ---
 
