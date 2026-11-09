@@ -60,9 +60,11 @@ Today `MainForm.OnEmojiUsed` returns for `IsText`, and `CreateFrequentCategory` 
   today.
 - The counters are the **base emoji's** (RULES.md § Skin Tones: a use of 👍🏽 counts for 👍): the search, which
   finds the base emojis, reads them directly.
-- **Passed in, not read globally**: `Find` gets the use order as an optional argument (e.g. an
-  `IReadOnlyDictionary<string, int>` of each used text's position in `MostUsed`, built by `EmojiUsage`); `null`
-  keeps today's ranking — the reflection checks and any caller without counters.
+- **Passed in, not read globally**: `Find` gets the use order as an optional last argument, `useOrder` — an
+  `IReadOnlyDictionary<string, int>` of each used text's position in `MostUsed`, built by `EmojiUsage.UseOrder`;
+  `null` keeps today's ranking — near mode, the reflection checks and any caller without counters.
+- **Computed at each change of the text**: a Ctrl+click or Ctrl+Enter while the results are shown counts the use,
+  but does not re-sort them under the user's eyes — the next keystroke does.
 - **Hidden frequent tab**: the counters keep counting (RULES.md § Frequent Tab), so the boost applies whether the
   tab is shown or not.
 - **No captions**: the results section shows no use count — only the order changes; its cells stay square.
@@ -145,6 +147,23 @@ The three remaining questions answered:
 
 Go given: code, checks and documentation, in a worktree on `feature/search-frequency-ranking`.
 
+### Iteration 4 — 2026-11-09 — 🧭 Implementation choices
+
+- ⚠️ **Rule broken** — every agent launch passes the session's name as `--title` (`CLAUDE.md` § Launch): the
+  check instance was launched with `--title "Frequency check"`, so the capture script could find it by a fixed
+  name. The delivery launch uses the session's name.
+- **Names**: `EmojiUsage.UseOrder()`; `EmojiSearch.Find`'s fourth, optional parameter `useOrder`. The used-first
+  key is the sort's first key (`OrderBy` on the position, `int.MaxValue` for the unused), the existing keys after it.
+- **No re-sort after a keep-open insertion** while the results are shown: the order is computed when the text
+  changes (see *Search Ranking*).
+- **Docs**: RULES.md also updated in § Window and Tray Icon (*Emoji clicked in the grid*: `a special character's
+  too`), § Frequent Tab (pre-render, file, order bullets) and § Search Box § Synonyms (*Two lists*); README's
+  *Frequently used* got a sentence pointing to the search.
+- **Checks**: by reflection on a copy of the build (`EmojiSearch.Find`: `c` → © first without order, Ç first with
+  Ç used, ¢ then Ç with both used, an unrelated used emoji first when it matches; `bag` → the used synonym match
+  first in `Synonyms`, `Direct` unchanged), then on screen with a seeded `usage.json` in the worktree's build —
+  removed afterwards: the frequent tab shows Ç 5, 😂 3, « 2; `c` → Ç first; `n:c` → © selected.
+
 ---
 
 ## Implementation Log
@@ -154,9 +173,9 @@ says so rather than staying blank.
 
 | Step | Iteration | Date | Notes |
 |---|---|---|---|
-| Code | | | |
-| Unit tests | | | No test project in the repository: checks by reflection |
-| README | | | |
+| Code | 3 | 2026-11-09 | Special characters counted; search ranked by use (near mode left out) |
+| Unit tests | 3 | 2026-11-09 | No test project in the repository: checks by reflection and screen captures (Iteration 4) |
+| README | 3 | 2026-11-09 | README, GLOSSARY, English and French; RULES.md |
 
 ---
 
