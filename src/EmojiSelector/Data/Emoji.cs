@@ -45,7 +45,7 @@ internal sealed record Emoji(string Text, string Name, IReadOnlyList<EmojiKeywor
 
     /// <summary>
     /// A <b>special character</b> (see <see cref="SpecialCharacters"/>), not an emoji: drawn monochrome with the text
-    /// font, never counted by the frequent tab nor offered as the tray icon.
+    /// font, never offered as the tray icon; counted by the frequent tab like an emoji.
     /// </summary>
     public bool IsText { get; init; }
 }

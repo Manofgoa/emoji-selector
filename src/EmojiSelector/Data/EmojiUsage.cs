@@ -59,6 +59,22 @@ internal sealed partial class EmojiUsage
         .Select(entry => entry.Key)
         .ToList();
 
+    /// <summary>
+    /// Each used emoji's text and its position in <see cref="MostUsed"/>, 0 the most used: the order the search puts
+    /// the used emojis in, before the others (see <see cref="EmojiSearch.Find"/>).
+    /// </summary>
+    public IReadOnlyDictionary<string, int> UseOrder()
+    {
+        IReadOnlyList<string> mostUsed = this.MostUsed();
+        var order = new Dictionary<string, int>(mostUsed.Count);
+        for (int i = 0; i < mostUsed.Count; i++)
+        {
+            order[mostUsed[i]] = i;
+        }
+
+        return order;
+    }
+
     /// <summary>The number of uses of <paramref name="emoji"/>, 0 when never used.</summary>
     public int CountOf(string emoji) => this.entries.TryGetValue(emoji, out Entry? entry) ? entry.Count : 0;
 

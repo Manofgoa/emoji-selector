@@ -50,7 +50,7 @@ The app is resident: it lives in the notification area as long as it runs (`UI/T
 | Tray icon, left click | Hidden → shown in the **corner** of the mouse's monitor (see *Corner* below); covered by another window → brought to the front, not moved; already in front → hidden |
 | Tray icon, right click → `Exit` | Ends the app |
 | Win+; or Win+. — or an app's "Emoji — Windows+Period" menu entry that sends it | Hidden or covered → shown **under the text cursor** of the previous window and brought to the front; already in front → hidden, the previous window getting the foreground back (see *Shortcut* below) |
-| Emoji clicked in the grid — not one of the group in reorder mode | Inserted into the **previous window**, then the window hides to the tray (see *Insertion* below); its use counted (see *Frequent Tab* below) — a special character's never |
+| Emoji clicked in the grid — not one of the group in reorder mode | Inserted into the **previous window**, then the window hides to the tray (see *Insertion* below); its use counted (see *Frequent Tab* below) — a special character's too |
 | Emoji Ctrl+clicked in the grid — Ctrl alone, not one of the group in reorder mode | Inserted into the previous window, the window **kept open** (see *Keep-Open Insertion* below) |
 | Emoji right-clicked in the grid — or the Menu key / Shift+F10 on the grid's selection | Its menu: `Use as tray icon` (never on a special character, see *Special Characters Tab* below), `Skin tone ▸` on an emoji with variants (see *Skin Tones* below), then `Add to ▸` the custom groups, `Remove` in a group (see *Custom Tab* below), `Remove from frequently used` in the frequent section (see *Frequent Tab* below) |
 | Enter, in the search box or the grid | Inserts the **selection**, like a click on it (see *Keyboard* below) — never an emoji of the group in reorder mode |
@@ -599,12 +599,16 @@ Always enabled.
 
 ## Frequent Tab
 
-The first tab, **Frequently used** (a star, `E734`), lists the emojis used most — while shown (see
+The first tab, **Frequently used** (a star, `E734`), lists the emojis and special characters used most
+(origin of the special characters and of the search's order: `workfiles/20261109-search-frequency-ranking.md`) — while shown (see
 *Hidden* below). It is one more `EmojiCategory` at the head of the list `MainForm` gives the tab strip
 and the grid, built from the counters (`MainForm.CreateFrequentCategory`), not from the catalog.
 
 - **Counters**: `Data/EmojiUsage.cs` alone. Every call of `MainForm.OnEmojiUsed` adds 1 to the
-  emoji's count and sets its last use — every way of inserting goes through it.
+  emoji's count and sets its last use — every way of inserting goes through it. A **special
+  character** is counted like an emoji, keyed by its text (see *Special Characters Tab*).
+- **The search reads them**: the used emojis come first in the search results (see *Search Box* §
+  *Ranking*), whether the tab is shown or not.
 - **`usage.json`**, next to the exe (`AppContext.BaseDirectory`), **not** in `cache\`: that folder is
   disposable, the counters are not. A JSON object keyed by the emoji's text, `{ "count", "lastUsed" }`
   (UTC) each. Read once at launch — missing or invalid → no counter, not an error. Written after
@@ -613,8 +617,10 @@ and the grid, built from the counters (`MainForm.CreateFrequentCategory`), not f
 - The emojis are written **as themselves**, not as `\uXXXX` escapes: System.Text.Json escapes every
   character beyond the BMP even with the relaxed encoder, so the escaped surrogate pairs are turned
   back after serializing (`EmojiUsage.ReadableEmojis`).
-- An emoji of the file the catalog no longer has stays in the file and is not shown.
-- **Order**: the most used first; equal counts → the most recently used first.
+- An emoji of the file the catalog no longer has — a special character `special-characters.json` no longer
+  has — stays in the file and is not shown.
+- **Order**: the most used first; equal counts → the most recently used first (`EmojiUsage.MostUsed`;
+  `EmojiUsage.UseOrder` gives each text its place, for the search). Emojis and special characters mixed.
 - **Limit**: **3 rows** (`MainForm.FrequentRows`), however many emojis they hold at the current
   width — `EmojiGridLayout` cuts a section to `MaxRows × Columns`, computed again at every resize.
 - **Use count** under each emoji of the section, in its cell (`EmojiCategory.Captions`): grey text,
@@ -633,8 +639,9 @@ and the grid, built from the counters (`MainForm.CreateFrequentCategory`), not f
   (`OnVisibleChanged`).
 - The **search box** searches the catalog's categories and the special characters' only: the frequent
   section would give each of its emojis twice.
-- The grid pre-renders the catalog's emojis only (`EmojiGrid`'s `emojis` argument): the frequent
-  section reuses their bitmaps, and the disk cache's key never changes with the counters.
+- The grid pre-renders the catalog's emojis and the special characters only (`EmojiGrid`'s `emojis`
+  argument): the frequent section reuses their bitmaps — a special character drawn as text —, and the
+  disk cache's key never changes with the counters.
 - **Clear frequently used**, in the settings menu: a Yes / No confirmation, *No* the default, then
   every counter reset and `usage.json` rewritten empty. Greyed while there is no counter.
 - **Remove from frequently used**, in the emoji's right-click menu (see *Custom Tab*), on the
@@ -758,8 +765,9 @@ custom groups like the emojis.
     a tie gives the text form first — `tm` gives ™ before the emoji ™️.
 - **Inserted bare**, as written in the file — no `FE0E`: the catalog's ©️ ®️ ™️ carry `FE0F`, so they
   are other texts. Click, Enter, Ctrl+click and Ctrl+Enter insert it, the copy button copies it.
-- **Never counted** by the frequent tab (`MainForm.OnEmojiUsed` returns for `IsText`; a counter found
-  for one is not shown); **no `Use as tray icon`** — its right-click menu starts with `Add to ▸`.
+- **Counted** by the frequent tab like an emoji (`MainForm.OnEmojiUsed`), shown in its section among
+  the emojis, its use count under it — so the search puts it first once used (see *Search Box* §
+  *Ranking*); **no `Use as tray icon`** — its right-click menu starts with `Add to ▸`.
 - **Custom groups**: `MainForm.emojisByText` holds the special characters after the catalog's emojis
   — a text the catalog has stays the catalog's emoji —, so a group shows them.
 - **Drawn as text** (`EmojiRenderer.Render` with `asText`): monochrome, black, `Segoe UI`
@@ -850,7 +858,12 @@ The **search box** sits above the tab strip (`UI/MainForm.cs`); the matching and
   for ❓, `=` for 🟰, `OK` for 🆗, `月` for 🈷️. **One list written by hand**, keyed by the emoji's
   text without `FE0F`: Unicode's compatibility form gives only a few, and Emojibase lacks some
   (`=`, `$`). The catalog adds them to the emoji's tags, in both languages (see *Details Panel*).
-- **Ranking**, in tiers: one of the emoji's **characters or emoticons**, typed whole (`Character`) →
+- **Used first**: every emoji or special character that has a counter (see *Frequent Tab*) comes before
+  every one without, **whatever its match**, in the frequent tab's order — the most used first, the most
+  recently used between equals (`EmojiSearch.Find`'s `useOrder`, from `EmojiUsage.UseOrder`). One use is
+  enough; `Remove from frequently used` takes it back. `c` → Ç first once used, though © matches better.
+  The results show no use count. **Not in near mode** (see *Near Mode* below).
+- **Ranking** — the unused ones, and the used ones between equals —, in tiers: one of the emoji's **characters or emoticons**, typed whole (`Character`) →
   the whole word → its start → anywhere else; then the share of the word covered; then a name before
   a tag. Several typed words: the worst tier, then the lowest coverage, then the most name matches.
   Ties keep the catalog order. `caca` → 💩 before 🥜 *cacahuète*; `1` → 1️⃣ first, `:)` → 🙂 first.
@@ -881,7 +894,8 @@ A text starting with **`n:`** or **`near:`** selects without filtering (origin:
 - **The grid stays in the category view**: no `Search results` section, the tab strip not greyed, its
   active tab following the scroll. The details panel highlights the term, the prefix left out.
 - **The matches** (`MainForm.nearMatches`): the term searched as a normal search — same sections
-  (special characters while shown, then the catalog), same ranking. On every change of the text the
+  (special characters while shown, then the catalog), same ranking — **without** the used-first order
+  (`Find` given no `useOrder`): `n:c` jumps to ©, the best match, even with Ç used. On every change of the text the
   selection goes to the **first** one (`MainForm.SelectNearMatch`), on its cell in the catalog's or the
   special characters' section — never a copy in the frequent section or a group —, its row brought to
   the **middle of the viewport**, clamped at the grid's ends (`EmojiGrid.SelectCentered`).
@@ -927,7 +941,8 @@ starting a word of a group also looks for the words of that group — `bag` and 
   `cardigan`), counted as a tag's whole word. An emoji is a result when every typed word matches, on its own or through
   a synonym.
 - **Two lists** (`SearchResults`): `Direct` — every typed word matched on its own —, then `ViaSynonyms` — a typed word
-  matched only through a synonym —; each ranked by the keys above, an emoji in one list only.
+  matched only through a synonym —; each ranked by the keys above, the used ones first in each, an emoji in one list
+  only.
 - **Two sections** in search mode (`EmojiGrid.ShowSearchResults`): `Search results`, `No emoji found` when empty —
   **kept** even when synonyms found some —, then **`Synonyms`** (`EmojiGrid.SynonymsHeader`) while it holds an emoji:
   the real results never mix with them — `bag` → 👜 in the results, 🚗 in `Synonyms`. The selection goes to the grid's
