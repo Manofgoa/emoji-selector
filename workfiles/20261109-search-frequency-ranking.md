@@ -141,6 +141,10 @@ The three remaining questions answered:
 - **Near mode keeps today's ranking** (proposal declined): `nearMatches` is built without the use order.
 - No threshold: one use is enough.
 
+### Iteration 3 — 2026-11-09 — ✅ Implemented
+
+Go given: code, checks and documentation, in a worktree on `feature/search-frequency-ranking`.
+
 ---
 
 ## Implementation Log
