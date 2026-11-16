@@ -87,7 +87,8 @@ Relevant components (from the exploration):
   one section each, its header the group's name. The window's minimum width counts them (`CategoryTabStrip`
   already adds a fixed width per tab).
 - **The glyph**: `icon`, a Segoe Fluent Icons code point in hex (`E943`, *Code*) — the tab glyphs are monochrome,
-  drawn with GDI. Missing or not a hex code point → a default glyph (`SnippetGroups.DefaultIcon`, `E943` too).
+  drawn with GDI. Missing, not hex, or out of the icon fonts' private use area (`E000`–`F8FF`) → a default glyph
+  (`SnippetGroups.DefaultIcon`, `E943` too).
 - **Mapping** (`MainForm`): the single special section becomes a run of *text sections* — the special characters'
   one (when shown) then each shown group's — every one with its own tab: `TabOf` / `SectionOf` map them 1:1,
   `FirstSpecialSection` starts the run, `SnippetSectionCount` counts the shown groups. `SelectNearMatch` scans every
@@ -115,8 +116,8 @@ Relevant components (from the exploration):
 
 ## Snippets
 
-A snippet is an `Emoji` with `IsText` set, created as a special character is (`SpecialCharacters.CreateCharacter`,
-shared):
+A snippet is an `Emoji` with `IsText` and `IsSnippet` set, created as a special character is
+(`SpecialCharacters.CreateText`, shared):
 
 - **Search**: its names' words and aliases are keywords; an alias holding a symbol is a symbol keyword; every alias —
   and the text itself when it holds a symbol (```` ```cs ````) — is a character key. The shown groups are searched
@@ -128,14 +129,15 @@ shared):
   special characters already have stays theirs.
 - **No `Use as tray icon`** (`IsText`). **Copy button** copies the text; its tooltip the first code point.
 - **Details panel**: names, aliases and synonyms rows as for a special character. Its large view stays the
-  **square**: a text wider than it is shrunk to fit (`EmojiDetailsPanel`), the panel's height unchanged.
+  **square**: a text wider than 95 % of it is shrunk to fit (`EmojiRenderer.RenderSnippet`, GDI+), the panel's
+  height unchanged.
 
 ---
 
 ## Wide Cells
 
-- **Span**: a text item whose drawn width — Segoe UI at `TextFontScale` of the emoji size, plus a margin — exceeds a
-  cell takes `ceil(width / CellSize)` cells, at least 1, at most the section's column count (a narrow window clamps
+- **Span**: a text item whose drawn width — Segoe UI at `TextFontScale` of the emoji size, plus a cell's margin
+  around an emoji (`CellSize − EmojiSize`) — exceeds a cell takes `ceil(width / CellSize)` cells, at least 1, at most the section's column count (a narrow window clamps
   it; the text then ends with an ellipsis).
 - **Layout** (`UI/EmojiGridLayout.cs`): a new `Section.Spans` (null for an all-square section, so the emoji sections
   keep their arithmetic). Rows are **packed** by cumulative span — a row break before an item that does not fit —,
@@ -264,6 +266,28 @@ The user gave the go in plain words ("code it, I'll look at the end"), without t
 **code, checks and documentation**, in a **worktree** (`.claude/worktrees/snippet-groups`, branch
 `feature/snippet-groups`) — other sessions may share the main checkout.
 
+### Iteration 5 — 2026-11-17 — 🧭 Implementation choices
+
+No rule broken. Choices the frozen design did not state:
+
+- **Shared builder**: `SpecialCharacters.CreateCharacter` became a thin call to an internal `CreateText(text, name,
+  frenchName, aliases)`, which `SnippetGroups.Parse` uses, then sets `IsSnippet` — a new `Emoji` flag next to `IsText`.
+- **Icon**: accepted only in the icon fonts' private use area (`E000`–`F8FF`); anything else gets `E943`, as a code
+  point outside it would draw from another font or as a box.
+- **Default aliases**: `c#` added to ```` ```cs ````, `antislash` to `\` — the French word.
+- **Text colour**: `SystemColors.ControlText` in the grid (the special characters' cache bakes black); black in the
+  details panel, like them.
+- **Insertion** (reorder in a custom group): the nearest gap of the row, the right one on a tie — the rounding the
+  square layout had.
+- **Tab mapping**: `MainForm.SpecialTab` and `TabOf`'s special clause removed — from the catalog on, one tab per
+  section, the generic formula holds for the special characters and the groups alike.
+- **Captioned cell** (frequent section): a snippet at the top of the cell, its count under it, as an emoji.
+- **`hiddenSnippetGroups`** written sorted (ordinal), so the file does not churn with the click order.
+
+Checks: no test project — 47 reflection checks on a copy of the build folder (parse, load, icon, hidden groups,
+layout with spans, search, reset), all passing; two window captures (`n:cs`, `code`) and a hide / show round trip
+by reflection (12 → 11 → 12 tabs, the hidden group out of the search).
+
 ---
 
 ## Implementation Log
@@ -273,10 +297,10 @@ says so rather than staying blank.
 
 | Step | Iteration | Date | Notes |
 |---|---|---|---|
-| Code | | | |
-| Unit tests | | | No test project: reflection checks and captures |
-| README | | | English and French |
-| RULES.md / GLOSSARY | | | |
+| Code | 4, 5 | 2026-11-17 | Data, grid layout and drawing, MainForm wiring — three commits |
+| Unit tests | 5 | 2026-11-17 | No test project: 47 reflection checks on a copy of the build folder, all passing; two captures |
+| README | 5 | 2026-11-17 | English and French, with the glossaries |
+| RULES.md / GLOSSARY | 5 | 2026-11-17 | *Snippet Groups* section, settings menu, `settings.json`, reset, icons |
 
 ---
 
