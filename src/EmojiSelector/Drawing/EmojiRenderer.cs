@@ -96,6 +96,39 @@ internal sealed class EmojiRenderer : IDisposable
         }
     }
 
+    /// <summary>
+    /// Draws a <b>snippet</b> on a transparent square of <paramref name="size"/> pixels, like a special character —
+    /// <see cref="TextFontFamily"/> at <see cref="TextFontScale"/>, black, centred, raised —, its font shrunk until a text
+    /// wider than the square fits in it (<c>```powershell</c>). GDI+: no colour glyph to draw.
+    /// </summary>
+    public static Bitmap RenderSnippet(string text, int size)
+    {
+        var bitmap = new Bitmap(size, size, PixelFormat.Format32bppPArgb);
+        using Graphics graphics = Graphics.FromImage(bitmap);
+        graphics.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+        using var format = new StringFormat(StringFormat.GenericTypographic)
+        {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+            FormatFlags = StringFormatFlags.NoWrap,
+        };
+        float fontSize = size * TextFontScale;
+        using (var measuring = new Font(TextFontFamily, fontSize, GraphicsUnit.Pixel))
+        {
+            float width = graphics.MeasureString(text, measuring, PointF.Empty, format).Width;
+            float room = size * 0.95f;
+            if (width > room)
+            {
+                fontSize *= room / width;
+            }
+        }
+
+        using var font = new Font(TextFontFamily, Math.Max(1f, fontSize), GraphicsUnit.Pixel);
+        float raise = size * TextRaiseScale;
+        graphics.DrawString(text, font, Brushes.Black, new RectangleF(0, -raise, size, size), format);
+        return bitmap;
+    }
+
     public void Dispose()
     {
         this.ReleaseResources();

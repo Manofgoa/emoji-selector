@@ -904,7 +904,12 @@ internal sealed class EmojiDetailsPanel : Control
     private void RenderEmoji()
     {
         Bitmap? previous = this.emojiBitmap;
-        this.emojiBitmap = this.shownEmoji is Emoji emoji ? this.renderer.Render(this.ShownText(emoji), this.EmojiSize, emoji.IsText) : null;
+        this.emojiBitmap = this.shownEmoji switch
+        {
+            { IsSnippet: true } snippet => EmojiRenderer.RenderSnippet(snippet.Text, this.EmojiSize),
+            Emoji emoji => this.renderer.Render(this.ShownText(emoji), this.EmojiSize, emoji.IsText),
+            null => null,
+        };
         previous?.Dispose();
     }
 

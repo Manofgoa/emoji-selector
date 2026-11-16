@@ -124,6 +124,7 @@ internal sealed class MainForm : Form
         + "• the window size and opacity, the emoji zoom, the tray emoji, the details panel's settings\n"
         + "• the skin tones, the default ones and the emojis' own\n"
         + "• the special characters' list — back to the default one\n"
+        + "• the snippet groups — back to the default ones, every one shown\n"
         + "• the search synonyms — back to the default list\n"
         + "• Start with Windows\n"
         + "• the downloaded emoji data — back to version {0}\n"
@@ -217,6 +218,8 @@ internal sealed class MainForm : Form
 
     public const string ShowSpecialSubcategoriesText = "Show special character sub-categories";
 
+    public const string ShowSnippetGroupsText = "Show snippet groups";
+
     public const string InvalidSpecialText = "{0} is not valid: {1}\n\nThe default list is used until it is fixed.";
 
     // The special characters' tab glyph: Characters, in Segoe Fluent Icons and Segoe MDL2 Assets.
@@ -282,6 +285,13 @@ internal sealed class MainForm : Form
     // file is not valid, told once on the window's first show like the special characters'.
     private readonly SearchSynonyms synonyms;
     private string? synonymsError;
+
+    // The snippet groups, one tab each after the special characters' — from snippet-groups.json, or the embedded default
+    // while that file is not valid —, the names of the ones the user hid, and why that file is not valid, told once on
+    // the window's first show like the special characters'.
+    private readonly IReadOnlyList<EmojiCategory> snippetGroups;
+    private readonly HashSet<string> hiddenSnippetGroups = [.. SettingsFile.ReadHiddenSnippetGroups()];
+    private string? snippetGroupsError;
 
     // The window's opacity, percent: one of OpacityPercents, 100 when nothing is saved.
     private int opacityPercent = NearestOpacity(SettingsFile.ReadOpacity() ?? 100);
@@ -389,12 +399,16 @@ internal sealed class MainForm : Form
         SpecialCharacters.LoadResult special = SpecialCharacters.Load(SpecialHeader, SpecialIcon);
         this.specialCategory = special.Category;
         this.specialCharactersError = special.Error;
+        SnippetGroups.LoadResult snippetLoad = SnippetGroups.Load();
+        this.snippetGroups = snippetLoad.Groups;
+        this.snippetGroupsError = snippetLoad.Error;
         SearchSynonyms.LoadResult synonymsLoad = SearchSynonyms.Load();
         this.synonyms = synonymsLoad.Synonyms;
         this.synonymsError = synonymsLoad.Error;
-        // A special character whose text the catalog has is the catalog's emoji there: the custom groups find either.
+        // A special character whose text the catalog has is the catalog's emoji there: the custom groups find either. A
+        // snippet likewise, after the special characters.
         this.emojisByText = this.categories.SelectMany(category => category.Emojis).ToDictionary(emoji => emoji.Text);
-        foreach (Emoji character in this.specialCategory.Emojis)
+        foreach (Emoji character in this.specialCategory.Emojis.Concat(this.snippetGroups.SelectMany(group => group.Emojis)))
         {
             this.emojisByText.TryAdd(character.Text, character);
         }
@@ -403,9 +417,10 @@ internal sealed class MainForm : Form
         List<EmojiCategory> customSections = this.CreateCustomSections();
         this.customSectionCount = customSections.Count;
         List<Emoji> offered = [.. this.categories.SelectMany(category => category.Emojis),
-            .. this.specialCategory.Emojis];
+            .. this.specialCategory.Emojis, .. this.snippetGroups.SelectMany(group => group.Emojis)];
         this.grid = new EmojiGrid(
-            [.. this.CreateFrequentSections(), .. customSections, .. this.ShownCatalogSections(), .. this.ShownSpecialSections()],
+            [.. this.CreateFrequentSections(), .. customSections, .. this.ShownCatalogSections(), .. this.ShownSpecialSections(),
+                .. this.ShownSnippetSections()],
             offered, this.emojiZoom)
         {
             Dock = DockStyle.Fill,
@@ -682,8 +697,14 @@ internal sealed class MainForm : Form
             invalidFiles.Add((SearchSynonyms.FileName, synonymsError));
         }
 
+        if (this.snippetGroupsError is string snippetError)
+        {
+            invalidFiles.Add((SnippetGroups.FileName, snippetError));
+        }
+
         this.specialCharactersError = null;
         this.synonymsError = null;
+        this.snippetGroupsError = null;
         if (invalidFiles.Count > 0)
         {
             this.BeginInvoke(() =>
@@ -920,7 +941,7 @@ internal sealed class MainForm : Form
 
     // The menu of the tab strip's settings button, shown under it, its right edge on the button's. One section per
     // feature, in the window's order, separated by lines: frequently used, custom groups, emoji categories, special
-    // characters, details panel, window, app.
+    // characters, snippet groups, details panel, window, app.
     private ContextMenuStrip CreateSettingsMenu()
     {
         // The renderer draws the zoom row's icon: a hosted control has no image of its own.
@@ -954,6 +975,9 @@ internal sealed class MainForm : Form
         var showSpecialSubcategoriesItem = WithIcon(new ToolStripMenuItem(ShowSpecialSubcategoriesText), MenuIcons.SubCategories);
         showSpecialSubcategoriesItem.Click += (_, _) => this.SetShowSpecialSubcategories(!this.showSpecialSubcategories);
         menu.Items.Add(showSpecialSubcategoriesItem);
+        menu.Items.Add(new ToolStripSeparator());
+        var showSnippetGroups = WithIcon(new ToolStripMenuItem(ShowSnippetGroupsText), MenuIcons.SnippetGroups);
+        menu.Items.Add(showSnippetGroups);
         menu.Items.Add(new ToolStripSeparator());
         var showFrenchItem = WithIcon(new ToolStripMenuItem(ShowFrenchText), MenuIcons.French);
         showFrenchItem.Click += (_, _) => this.SetShowFrench(!this.detailsPanel.ShowFrench);
@@ -1005,6 +1029,7 @@ internal sealed class MainForm : Form
         menu.Opening += (_, _) =>
         {
             this.FillShowGroups(showGroups);
+            this.FillShowSnippetGroups(showSnippetGroups);
             showFrequentItem.Checked = this.showFrequent;
             showSpecialItem.Checked = this.showSpecial;
             showEmojiSubcategoriesItem.Checked = this.showEmojiSubcategories;
@@ -1511,6 +1536,44 @@ internal sealed class MainForm : Form
         this.AfterSectionsReplaced();
     }
 
+    // Show snippet groups' submenu: every group of the file, checked while shown. Greyed while the file has none.
+    private void FillShowSnippetGroups(ToolStripMenuItem showSnippetGroups)
+    {
+        while (showSnippetGroups.DropDownItems.Count > 0)
+        {
+            showSnippetGroups.DropDownItems[0].Dispose();
+        }
+
+        foreach (EmojiCategory group in this.snippetGroups)
+        {
+            string name = group.Name;
+            bool hidden = this.hiddenSnippetGroups.Contains(name);
+            var item = new ToolStripMenuItem(MenuName(name)) { Checked = !hidden };
+            item.Click += (_, _) => this.SetSnippetGroupHidden(name, !hidden);
+            showSnippetGroups.DropDownItems.Add(item);
+        }
+
+        showSnippetGroups.Enabled = this.snippetGroups.Count > 0;
+    }
+
+    // A snippet group hidden or shown again, from its "…" button or Show snippet groups; saved by its name. Its tab and
+    // section leave — the search results too —, or come back at their place; the grid back at the top on its first
+    // emoji, unless a search is shown.
+    private void SetSnippetGroupHidden(string name, bool hidden)
+    {
+        int replaced = this.ShownSnippetSections().Count;
+        bool changed = hidden ? this.hiddenSnippetGroups.Add(name) : this.hiddenSnippetGroups.Remove(name);
+        if (!changed)
+        {
+            return;
+        }
+
+        SettingsFile.WriteHiddenSnippetGroups(this.hiddenSnippetGroups.Order(StringComparer.Ordinal));
+        this.grid.ReplaceCategories(this.FirstSnippetSection, replaced, this.ShownSnippetSections());
+        this.UpdateTabs();
+        this.AfterSectionsReplaced();
+    }
+
     // The catalog's sub-categories shown or hidden, from the settings menu; saved. The tabs stay as they are.
     private void SetShowEmojiSubcategories(bool show)
     {
@@ -1579,7 +1642,7 @@ internal sealed class MainForm : Form
     }
 
     // The tabs: the frequent one and the custom one while shown, then the catalog's, then the special characters' while
-    // shown and not empty.
+    // shown and not empty, then each snippet group's while shown.
     private List<EmojiCategory> CreateTabs()
     {
         var tabs = new List<EmojiCategory>();
@@ -1599,6 +1662,7 @@ internal sealed class MainForm : Form
             tabs.Add(new EmojiCategory(SpecialHeader, SpecialIcon, []));
         }
 
+        tabs.AddRange(this.ShownSnippetSections().Select(group => new EmojiCategory(group.Name, group.Icon, [])));
         return tabs;
     }
 
@@ -1641,7 +1705,7 @@ internal sealed class MainForm : Form
         string? nearTerm = EmojiSearch.NearTerm(text);
         this.clearButton.Visible = text.Length > 0;
         this.detailsPanel.SearchText = nearTerm ?? text;
-        this.nearMatches = nearTerm is null ? [] : EmojiSearch.Find([.. this.ShownSpecialSections(), .. this.categories], nearTerm, this.synonyms).All;
+        this.nearMatches = nearTerm is null ? [] : EmojiSearch.Find(this.SearchedSections(), nearTerm, this.synonyms).All;
         this.nearIndex = 0;
         if (nearTerm is not null || string.IsNullOrWhiteSpace(text))
         {
@@ -1651,10 +1715,9 @@ internal sealed class MainForm : Form
         }
         else
         {
-            // The special characters before the catalog: on a tie, tm gives ™ before the emoji ™️. The used ones
-            // first, the most used first — not in near mode above, which keeps the best match first.
-            this.grid.ShowSearchResults(EmojiSearch.Find(
-                [.. this.ShownSpecialSections(), .. this.categories], text, this.synonyms, this.usage.UseOrder()));
+            // The special characters and the snippets before the catalog: on a tie, tm gives ™ before the emoji ™️. The
+            // used ones first, the most used first — not in near mode above, which keeps the best match first.
+            this.grid.ShowSearchResults(EmojiSearch.Find(this.SearchedSections(), text, this.synonyms, this.usage.UseOrder()));
             this.tabStrip.Greyed = true;
         }
     }
@@ -1688,6 +1751,17 @@ internal sealed class MainForm : Form
         if (this.SpecialSectionCount > 0 && IndexOf(this.specialCategory.Emojis, match) is int special and >= 0)
         {
             this.grid.SelectCentered(this.FirstSpecialSection, special);
+            return;
+        }
+
+        IReadOnlyList<EmojiCategory> snippetSections = this.ShownSnippetSections();
+        for (int group = 0; group < snippetSections.Count; group++)
+        {
+            if (IndexOf(snippetSections[group].Emojis, match) is int snippet and >= 0)
+            {
+                this.grid.SelectCentered(this.FirstSnippetSection + group, snippet);
+                return;
+            }
         }
     }
 
@@ -1811,8 +1885,8 @@ internal sealed class MainForm : Form
     }
 
     // The sections: the frequent one while shown, the custom ones next, then the catalog's, then the special
-    // characters' while shown. The tabs alike, every custom section under the custom tab — there while it has a section
-    // —, every special section under the special characters' tab.
+    // characters' while shown, then the shown snippet groups'. The tabs alike, every custom section under the custom tab
+    // — there while it has a section —; from the catalog on, one tab per section.
     private int FirstCustomSection => this.showFrequent ? 1 : 0;
 
     private int CustomTab => this.FirstCustomSection;
@@ -1823,12 +1897,35 @@ internal sealed class MainForm : Form
 
     private int SpecialSectionCount => this.showSpecial && this.specialCategory.Emojis.Count > 0 ? 1 : 0;
 
-    private int SpecialTab => this.CustomTab + this.CustomTabCount + this.categories.Count;
-
     // The special characters' section while shown and not empty — its sub-categories while shown —, none otherwise.
     private IReadOnlyList<EmojiCategory> ShownSpecialSections() =>
         this.SpecialSectionCount == 0 ? []
         : [this.showSpecialSubcategories ? this.specialCategory : this.specialCategory with { SubCategories = null }];
+
+    private int FirstSnippetSection => this.FirstSpecialSection + this.SpecialSectionCount;
+
+    // The snippet groups the user did not hide, in the file's order: a section and a tab each.
+    private IReadOnlyList<EmojiCategory> ShownSnippetSections() =>
+        [.. this.snippetGroups.Where(group => !this.hiddenSnippetGroups.Contains(group.Name))];
+
+    // The sections the search box searches: the special characters', the snippet groups', then the catalog's — the
+    // shown ones; never the frequent section nor the custom groups, which would give their emojis twice.
+    private List<EmojiCategory> SearchedSections() =>
+        [.. this.ShownSpecialSections(), .. this.ShownSnippetSections(), .. this.categories];
+
+    // The snippet group shown in a section; null for another section — none in search mode, whose sections are the
+    // results and the synonyms.
+    private EmojiCategory? SnippetGroupOf(int section)
+    {
+        if (this.IsFiltering)
+        {
+            return null;
+        }
+
+        IReadOnlyList<EmojiCategory> shown = this.ShownSnippetSections();
+        int index = section - this.FirstSnippetSection;
+        return index >= 0 && index < shown.Count ? shown[index] : null;
+    }
 
     // The catalog's categories, their sub-categories while shown.
     private IReadOnlyList<EmojiCategory> ShownCatalogSections() =>
@@ -1838,10 +1935,10 @@ internal sealed class MainForm : Form
     private int TabOf(int section) =>
         section < this.FirstCustomSection ? section
         : section < this.FirstCustomSection + this.customSectionCount ? this.CustomTab
-        : section >= this.FirstSpecialSection ? this.SpecialTab
         : section - this.customSectionCount + this.CustomTabCount;
 
-    // The first section of a tab: up to the custom tab, the tab's own index — the special characters' tab's included.
+    // The first section of a tab: up to the custom tab, the tab's own index — the special characters' and the snippet
+    // groups' tabs included.
     private int SectionOf(int tab) =>
         tab < this.CustomTab + this.CustomTabCount ? tab : tab - this.CustomTabCount + this.customSectionCount;
 
@@ -2153,6 +2250,12 @@ internal sealed class MainForm : Form
         else if (this.GroupOf(request.Section) is int group)
         {
             menu = this.CreateGroupMenu(group, request.Section);
+        }
+        else if (this.SnippetGroupOf(request.Section) is EmojiCategory snippetGroup)
+        {
+            menu = new ContextMenuStrip();
+            MenuIcons.Set(menu.Items.Add(HideGroupText, image: null, (_, _) => this.SetSnippetGroupHidden(snippetGroup.Name, true)),
+                MenuIcons.Hide, MenuIcons.SizeFor(this));
         }
         else
         {
