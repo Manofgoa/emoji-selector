@@ -258,6 +258,12 @@ Answers to Q&A 9–12: the tab glyph is a Segoe Fluent Icons code point given in
 groups' tabs come last, after the special characters'; the details panel shrinks a long snippet into its square;
 a group's header gets a "…" button holding `Hide group`. No open question left.
 
+### Iteration 4 — 2026-11-17 — ✅ Implemented
+
+The user gave the go in plain words ("code it, I'll look at the end"), without the scope / place questions: taken as
+**code, checks and documentation**, in a **worktree** (`.claude/worktrees/snippet-groups`, branch
+`feature/snippet-groups`) — other sessions may share the main checkout.
+
 ---
 
 ## Implementation Log
