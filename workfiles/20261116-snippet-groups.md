@@ -1,0 +1,279 @@
+# Snippet Groups
+
+> Working document — named groups of texts hard to type (```` ```cs ````, ```` ``` ````, `` ` ``…), each its own
+> tab, kept in a JSON file the user edits, each one hideable; a default *Developer* group.
+> This file is the source of truth for the planned work until implemented,
+> then the log of every adjustment made to it afterwards.
+
+---
+
+## Overview
+
+The special characters' tab (`special-characters.json`, its families as sub-categories) offers single characters hard
+to type. The user wants the same for **named groups of texts** — a "snippet" being any short text, one character or
+several (```` ```cs ````) —:
+
+- **One tab per group**, after the special characters' tab, in the file's order.
+- **A JSON file next to the exe, the user's to edit** (`snippet-groups.json`), with an embedded default holding one
+  group, *Developer*.
+- **Each group hideable** from the settings menu, saved in `settings.json`.
+- **Wide cells**: a snippet longer than a cell spans as many cells as its text needs, drawn at the special
+  characters' size.
+
+A snippet behaves like a special character everywhere else: inserted, searched, counted among the frequent ones, put
+in a custom group, copied, shown in the details panel.
+
+Relevant components (from the exploration):
+
+| Area | Where | Note |
+|---|---|---|
+| Loading | `Data/SpecialCharacters.cs` (`Load`, `Parse`, `CreateCharacter`) | The model: missing → written from the default; invalid → kept, default in memory, warning |
+| Tabs ↔ sections | `UI/MainForm.cs` (`CreateTabs`, `TabOf`, `SectionOf`, `FirstSpecialSection`, `SpecialSectionCount`, `ShownSpecialSections`) | Written for **exactly one** trailing special section: `TabOf` maps every section at or after it to one tab |
+| Search | `MainForm.OnSearchTextChanged`, near mode's `SelectNearMatch` | Special sections searched before the catalog; `SelectNearMatch` scans `specialCategory` only |
+| Lookup by text | `MainForm.emojisByText`, `offered` | First wins: the catalog, then the special characters |
+| Layout | `UI/EmojiGridLayout.cs` | Every cell `CellSize` wide: index → (row, column) arithmetic in ~8 methods |
+| Drawing | `UI/EmojiGrid.OnPaint`, `Drawing/EmojiBitmapCache.cs` | The cache and its atlas are square-only |
+| Reset | `Data/AppReset.cs` | One row per file the app writes |
+| Settings | `Data/SettingsFile.cs` | One key per setting |
+
+---
+
+## Snippet Groups File
+
+- **`snippet-groups.json`, next to the exe** (`Data/SnippetGroups.cs`, `SnippetGroups.FileName`), **the user's to
+  edit**. Shape, camelCase, the texts as themselves, comments and trailing commas read:
+
+  ```json
+  {
+    "groups": [
+      {
+        "name": "Developer",
+        "icon": "E943",
+        "snippets": [
+          { "text": "```cs", "name": "C# code block", "frenchName": "bloc de code C#", "aliases": ["cs"] }
+        ]
+      }
+    ]
+  }
+  ```
+
+  - `name` — the tab's tooltip and the section's header; also the key of its visibility (see *Hiding* below).
+  - `icon` — the tab glyph (see *Tabs* below).
+  - `snippets` — each one like a special character's entry: `text` (any text), `name`, `frenchName`, `aliases`.
+    *(Flat or with families: Open Question.)*
+- **Its default** is embedded (`Data/SnippetGroups.json`, `EmbeddedResource`): one group, *Developer* (see *Developer
+  Group* below).
+- **At launch** (`SnippetGroups.Load`), exactly as `special-characters.json`:
+
+  | The file | Does |
+  |---|---|
+  | Missing | Written from the embedded default (`.tmp` then a replace), then used — so an existing install gets *Developer* too |
+  | Valid | Used as it is — **never rewritten** |
+  | Invalid — not JSON, or no `groups` list | **Kept as it is**; the embedded default used in memory; a **warning** on the window's first show (`MainForm.InvalidSpecialText`, after the special characters' and the synonyms' ones) |
+  | Unreadable, or a folder that cannot be written | The embedded default in memory — never an error |
+
+- **Lenient inside a valid file**: a snippet without `text` is left out; a text given twice — in the same group or
+  another — keeps its first entry; a group without a name, or without any snippet, has no tab; missing names and
+  aliases are empty.
+- An edit is read at the **next launch**; `Open app folder` finds the file. `Reset all settings…` deletes it and its
+  `.tmp` (`AppReset` rows): the default comes back at the restart.
+
+---
+
+## Tabs
+
+- **One tab per shown group**, after the special characters' tab (*Open Question: placement*), in the file's order;
+  one section each, its header the group's name. The window's minimum width counts them (`CategoryTabStrip`
+  already adds a fixed width per tab).
+- **The glyph**: `icon`, a Segoe Fluent Icons code point in hex (`E943`, *Code*) — the tab glyphs are monochrome,
+  drawn with GDI. Missing or not a hex code point → a default glyph (`SnippetGroups.DefaultIcon`). *(Open Question:
+  glyph code, letter or emoji.)*
+- **Mapping** (`MainForm`): the single special section becomes a run of *text sections* — the special characters'
+  one (when shown) then each shown group's — every one with its own tab: `TabOf` / `SectionOf` map them 1:1,
+  `FirstSpecialSection` starts the run, `SnippetSectionCount` counts the shown groups. `SelectNearMatch` scans every
+  text section.
+
+---
+
+## Hiding
+
+- **`Show snippet groups ▸`**, in a new settings-menu section *snippet groups* right after *special characters*:
+  every group of the file, **checked while shown**; a click hides it or shows it again, no confirmation. Greyed while
+  the file has no group. Icon: a `MenuIcons` constant of its own (✂️).
+- **Saved** in `settings.json` as `hiddenSnippetGroups`, an array of group names (`SettingsFile.ReadHiddenSnippetGroups`
+  / `WriteHiddenSnippetGroups`); missing or unreadable → every group shown. A name the file no longer has stays in the
+  list and is ignored — a group renamed in the file comes back shown.
+- **Hidden**: its tab leaves the strip, its section the grid **and the search results**; its snippets' counters keep
+  counting, and a custom group or the frequent section still shows them (as a hidden special characters' tab does).
+- A toggle replaces the text sections (`EmojiGrid.ReplaceCategories`) and the tabs (`UpdateTabs`), then
+  `AfterSectionsReplaced`, as `SetShowSpecial` does.
+- *(Open Question: a "…" button on the group's header with `Hide group`.)*
+
+---
+
+## Snippets
+
+A snippet is an `Emoji` with `IsText` set, created as a special character is (`SpecialCharacters.CreateCharacter`,
+shared):
+
+- **Search**: its names' words and aliases are keywords; an alias holding a symbol is a symbol keyword; every alias —
+  and the text itself when it holds a symbol (```` ```cs ````) — is a character key. The shown groups are searched
+  **after the special characters, before the catalog**.
+- **Inserted bare**, as written in the file, through `SendInput` / `KEYEVENTF_UNICODE` like any emoji — Enter, click,
+  Ctrl+Enter, Ctrl+click. *(Multi-line texts: Open Question.)*
+- **Counted** by the frequent tab, keyed by its text; first in the search once used.
+- **Custom groups**: `emojisByText` holds the snippets after the special characters — a text the catalog or the
+  special characters already have stays theirs.
+- **No `Use as tray icon`** (`IsText`). **Copy button** copies the text; its tooltip the first code point.
+- **Details panel**: names, aliases and synonyms rows as for a special character. *(Its large view of a long text:
+  Open Question.)*
+
+---
+
+## Wide Cells
+
+- **Span**: a text item whose drawn width — Segoe UI at `TextFontScale` of the emoji size, plus a margin — exceeds a
+  cell takes `ceil(width / CellSize)` cells, at least 1, at most the section's column count (a narrow window clamps
+  it; the text then ends with an ellipsis).
+- **Layout** (`UI/EmojiGridLayout.cs`): a new `Section.Spans` (null for an all-square section, so the emoji sections
+  keep their arithmetic). Rows are **packed** by cumulative span — a row break before an item that does not fit —,
+  `Breaks` still starting the sub-categories' rows. Each row keeps its items' x offsets:
+  - `CellBounds`, `HitTest`, `Insertion` read the offsets;
+  - `Below` / `Above` go to the item of the next / previous row whose x range holds the current cell's **centre**;
+  - `MaxRows` (frequent section) counts the items packed into its rows, not `MaxRows × Columns`.
+- **Drawn directly** in `EmojiGrid.OnPaint`, not through the bitmap cache: every snippet is plain monochrome text,
+  `Glass.DrawText` / `TextRenderer` with a Segoe UI font in pixels at `TextFontScale` × the zoomed emoji size,
+  centred, raised by `TextRaiseScale` — matching the special characters' look. No green cell, no atlas change, no
+  `FormatVersion` bump; the snippets are left out of the pre-render list (`offered`).
+- **Applies wherever a snippet shows**: its group's section, the search results, the frequent section, a custom group.
+  The special characters keep their square cells and the cache. The selection frame, hover and reorder bar follow the
+  wide cell.
+
+---
+
+## Developer Group
+
+The embedded default's one group (`name` and content: Open Questions). Proposed content — texts awkward on an AZERTY
+keyboard (dead keys, AltGr):
+
+| Text | Name | Aliases |
+|---|---|---|
+| `` ` `` | backtick | `` ` ``, `backtick`, `grave` |
+| ```` ``` ```` | code block | ```` ``` ````, `code` |
+| ```` ```cs ```` | C# code block | `cs`, `csharp` |
+| ```` ```json ```` | JSON code block | `json` |
+| ```` ```bash ```` | Bash code block | `bash`, `sh` |
+| ```` ```powershell ```` | PowerShell code block | `powershell`, `ps` |
+| ```` ```sql ```` | SQL code block | `sql` |
+| ```` ```xml ```` | XML code block | `xml`, `html` |
+| `~` | tilde | `~`, `tilde` |
+| `\|` | vertical bar | `\|`, `pipe` |
+| `\` | backslash | `\`, `backslash` |
+| `{}` | braces | `{}`, `{`, `braces` |
+| `[]` | brackets | `[]`, `[`, `brackets` |
+| `=>` | arrow | `=>`, `lambda` |
+| `->` | thin arrow | `->` |
+| `!=` | not equal | `!=` |
+| `&&` | logical and | `&&`, `and` |
+| `\|\|` | logical or | `\|\|`, `or` |
+| `??` | null-coalescing | `??` |
+
+---
+
+## Docs
+
+- **RULES.md**: a *Snippet Groups* section (file, tabs, hiding, wide cells), the settings menu's sections list and its
+  table, `settings.json`'s keys, *Reset All Settings*' list, *Icons*' list.
+- **GLOSSARY.md / GLOSSARY.fr.md**: *Snippet* (*snippet*), *Snippet group* (*groupe de snippets*).
+- **README.md / README.fr.md**: the feature, in step.
+
+---
+
+## Test Impact
+
+The repository has **no test project** (`src/EmojiSelector/EmojiSelector.csproj` only): nothing to create or update.
+The behaviours below are checked by reflection on the dll of a **copy** of the build folder, as RULES.md describes.
+
+| Behaviour to pin | Check | Create / Update |
+|---|---|---|
+| `SnippetGroups.Parse`: groups, snippets, lenient cases (no text, duplicate text, empty group), invalid file → error | Reflection on a copy | Create |
+| `SnippetGroups.Load`: missing → written from the default; valid → never rewritten; invalid → kept, default, error | Reflection on a copy | Create |
+| Icon: hex code point read, missing / invalid → default glyph | Reflection on a copy | Create |
+| `SettingsFile` `hiddenSnippetGroups` read / write, missing → none hidden | Reflection on a copy | Create |
+| `EmojiGridLayout` with spans: packing, clamp to the columns, `CellBounds` / `HitTest` agree, `Below` / `Above` by centre, `MaxRows` | Reflection on a copy | Create |
+| `EmojiSearch.Find` finds a snippet by alias and by its text (```` ```cs ````), after the special characters | Reflection on a copy | Create |
+| `AppReset` deletes `snippet-groups.json` and its `.tmp` | Reflection on a copy | Create |
+| The Developer tab, a hidden group, wide cells in the group and in the search results | Window captures (`PrintWindow`) | Create |
+
+---
+
+## Open Questions
+
+- [ ] **Default group's name**: `Développeur`, as asked — in an app whose UI is English only —, or `Developer`?
+- [ ] **Group content**: a flat list of snippets per group, or families inside a group shown as sub-categories (like
+      `special-characters.json`)?
+- [ ] **Developer content**: the proposed list (*Developer Group* above) — kept, trimmed, extended? And the `'` at the
+      end of the request: should the straight apostrophe be in it?
+- [ ] **Multi-line snippets**: allowed (a code block with its closing ```` ``` ````, the caret left between), or one
+      line only? A typed newline may send a message in a chat app.
+- [ ] **Tab glyph**: a Segoe Fluent Icons code point in the JSON (`"icon": "E943"`), the group's first letter, or an
+      emoji drawn in colour?
+- [ ] **Placement of the tabs**: after the special characters' tab (last), or before it?
+- [ ] **Details panel**: a long snippet's large view — shrunk to fit the square, or the left column widened?
+- [ ] **"…" button** on a group's header with `Hide group` (like the custom groups), on top of the settings menu?
+
+---
+
+## Design Iterations
+
+Chronological log of design refinements, of the choices the implementation run
+took on its own — flagged `🧭 Implementation choices` — and of every adjustment
+requested afterwards — flagged `⚙️ Post-implementation`. One entry per request,
+in the order the requests were made.
+
+### Iteration 1 — 2026-11-16
+
+Initial design from the request and the scoping answers (Q&A 1–4): one tab per group, after the special characters';
+`snippet-groups.json` handled like `special-characters.json`; visibility from the settings menu, saved in
+`settings.json` by group name; wide cells spanning several cells, drawn directly rather than through the bitmap
+cache (the exploration rated the layout change **medium**: ~8 methods of `EmojiGridLayout` move from index arithmetic
+to per-row offsets). Eight open questions front-loaded.
+
+---
+
+## Implementation Log
+
+Which delivery steps are done, and in which iteration. A step that does not apply
+says so rather than staying blank.
+
+| Step | Iteration | Date | Notes |
+|---|---|---|---|
+| Code | | | |
+| Unit tests | | | No test project: reflection checks and captures |
+| README | | | English and French |
+| RULES.md / GLOSSARY | | | |
+
+---
+
+## Q&A Log
+
+Questions asked by the agent during design, with user responses.
+
+| # | Question | Answer | Date |
+|---|---|---|---|
+| 1 | Where do the named groups live: a new tab with its own file, one tab per group, or families of `special-characters.json`? | One tab per group | 2026-11-16 |
+| 2 | Show / hide a group: settings menu + `settings.json`, the JSON only, or both? | Settings menu + `settings.json` | 2026-11-16 |
+| 3 | A long text like ```` ```cs ````: wider cell, shrunk into the square, or truncated? | Wider cell | 2026-11-16 |
+| 4 | Straightforward or tricky / long subject? | Straightforward | 2026-11-16 |
+| 5 | Default group's name: `Développeur` or `Developer`? | | 2026-11-16 |
+| 6 | Group content: flat list, or families as sub-categories? | | 2026-11-16 |
+| 7 | Developer content: the proposed list, and the straight apostrophe? | | 2026-11-16 |
+| 8 | Multi-line snippets allowed, or one line only? | | 2026-11-16 |
+| 9 | Tab glyph: Segoe Fluent code point, first letter, or colour emoji? | | 2026-11-16 |
+| 10 | Tabs after the special characters' tab, or before it? | | 2026-11-16 |
+| 11 | Details panel's large view of a long snippet: shrunk or widened? | | 2026-11-16 |
+| 12 | A "…" button with `Hide group` on the group's header? | | 2026-11-16 |
+
+---
+
+*Last updated: 2026-11-16*
