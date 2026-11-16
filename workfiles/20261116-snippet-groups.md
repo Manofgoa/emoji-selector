@@ -59,8 +59,8 @@ Relevant components (from the exploration):
 
   - `name` — the tab's tooltip and the section's header; also the key of its visibility (see *Hiding* below).
   - `icon` — the tab glyph (see *Tabs* below).
-  - `snippets` — each one like a special character's entry: `text` (any text), `name`, `frenchName`, `aliases`.
-    *(Flat or with families: Open Question.)*
+  - `snippets` — a **flat list**, no families: each one like a special character's entry, `text` (any text on **one
+    line**), `name`, `frenchName`, `aliases`.
 - **Its default** is embedded (`Data/SnippetGroups.json`, `EmbeddedResource`): one group, *Developer* (see *Developer
   Group* below).
 - **At launch** (`SnippetGroups.Load`), exactly as `special-characters.json`:
@@ -72,7 +72,8 @@ Relevant components (from the exploration):
   | Invalid — not JSON, or no `groups` list | **Kept as it is**; the embedded default used in memory; a **warning** on the window's first show (`MainForm.InvalidSpecialText`, after the special characters' and the synonyms' ones) |
   | Unreadable, or a folder that cannot be written | The embedded default in memory — never an error |
 
-- **Lenient inside a valid file**: a snippet without `text` is left out; a text given twice — in the same group or
+- **Lenient inside a valid file**: a snippet without `text`, or whose text holds a line break (`\r`, `\n`), is left
+  out; a text given twice — in the same group or
   another — keeps its first entry; a group without a name, or without any snippet, has no tab; missing names and
   aliases are empty.
 - An edit is read at the **next launch**; `Open app folder` finds the file. `Reset all settings…` deletes it and its
@@ -120,7 +121,7 @@ shared):
   and the text itself when it holds a symbol (```` ```cs ````) — is a character key. The shown groups are searched
   **after the special characters, before the catalog**.
 - **Inserted bare**, as written in the file, through `SendInput` / `KEYEVENTF_UNICODE` like any emoji — Enter, click,
-  Ctrl+Enter, Ctrl+click. *(Multi-line texts: Open Question.)*
+  Ctrl+Enter, Ctrl+click. One line only: no line break is ever typed, so no chat app sends a message.
 - **Counted** by the frequent tab, keyed by its text; first in the search once used.
 - **Custom groups**: `emojisByText` holds the snippets after the special characters — a text the catalog or the
   special characters already have stays theirs.
@@ -153,19 +154,21 @@ shared):
 
 ## Developer Group
 
-The embedded default's one group (`name` and content: Open Questions). Proposed content — texts awkward on an AZERTY
-keyboard (dead keys, AltGr):
+The embedded default's one group, **`Developer`**: texts awkward on an AZERTY keyboard (dead keys, AltGr), in this
+order — the code blocks ```` ```cs ````, ```` ```js ````, ```` ```ts ````, ```` ```xml ```` first, as asked:
 
 | Text | Name | Aliases |
 |---|---|---|
-| `` ` `` | backtick | `` ` ``, `backtick`, `grave` |
-| ```` ``` ```` | code block | ```` ``` ````, `code` |
 | ```` ```cs ```` | C# code block | `cs`, `csharp` |
+| ```` ```js ```` | JavaScript code block | `js`, `javascript` |
+| ```` ```ts ```` | TypeScript code block | `ts`, `typescript` |
+| ```` ```xml ```` | XML code block | `xml`, `html` |
+| ```` ``` ```` | code block | ```` ``` ````, `code` |
+| `` ` `` | backtick | `` ` ``, `backtick`, `grave` |
 | ```` ```json ```` | JSON code block | `json` |
 | ```` ```bash ```` | Bash code block | `bash`, `sh` |
 | ```` ```powershell ```` | PowerShell code block | `powershell`, `ps` |
 | ```` ```sql ```` | SQL code block | `sql` |
-| ```` ```xml ```` | XML code block | `xml`, `html` |
 | `~` | tilde | `~`, `tilde` |
 | `\|` | vertical bar | `\|`, `pipe` |
 | `\` | backslash | `\`, `backslash` |
@@ -209,13 +212,14 @@ The behaviours below are checked by reflection on the dll of a **copy** of the b
 
 ## Open Questions
 
-- [ ] **Default group's name**: `Développeur`, as asked — in an app whose UI is English only —, or `Developer`?
-- [ ] **Group content**: a flat list of snippets per group, or families inside a group shown as sub-categories (like
-      `special-characters.json`)?
-- [ ] **Developer content**: the proposed list (*Developer Group* above) — kept, trimmed, extended? And the `'` at the
-      end of the request: should the straight apostrophe be in it?
-- [ ] **Multi-line snippets**: allowed (a code block with its closing ```` ``` ````, the caret left between), or one
-      line only? A typed newline may send a message in a chat app.
+- [x] ~~**Default group's name**: `Développeur`, as asked — in an app whose UI is English only —, or `Developer`?~~
+      → `Developer`, renamable in the file
+- [x] ~~**Group content**: a flat list of snippets per group, or families inside a group shown as sub-categories?~~
+      → A flat list
+- [x] ~~**Developer content**: the proposed list — kept, trimmed, extended? And the straight apostrophe?~~ → The list,
+      no apostrophe; the code blocks ```` ```cs ```` first, then ```` ```js ````, ```` ```ts ````, ```` ```xml ```` (two
+      added), then the rest
+- [x] ~~**Multi-line snippets**: allowed, or one line only?~~ → One line only: a text holding a line break is left out
 - [ ] **Tab glyph**: a Segoe Fluent Icons code point in the JSON (`"icon": "E943"`), the group's first letter, or an
       emoji drawn in colour?
 - [ ] **Placement of the tabs**: after the special characters' tab (last), or before it?
@@ -238,6 +242,13 @@ Initial design from the request and the scoping answers (Q&A 1–4): one tab per
 `settings.json` by group name; wide cells spanning several cells, drawn directly rather than through the bitmap
 cache (the exploration rated the layout change **medium**: ~8 methods of `EmojiGridLayout` move from index arithmetic
 to per-row offsets). Eight open questions front-loaded.
+
+### Iteration 2 — 2026-11-17
+
+Answers to Q&A 5–8: the default group is named `Developer`; a group is a flat list (no families); the Developer list
+is kept without the straight apostrophe, its code blocks reordered — ```` ```cs ```` first, then ```` ```js ```` and
+```` ```ts ```` (added), ```` ```xml ```` —, the bare ```` ``` ```` and `` ` `` after them; snippets are one line only, a
+text holding a line break left out of the file.
 
 ---
 
@@ -265,10 +276,10 @@ Questions asked by the agent during design, with user responses.
 | 2 | Show / hide a group: settings menu + `settings.json`, the JSON only, or both? | Settings menu + `settings.json` | 2026-11-16 |
 | 3 | A long text like ```` ```cs ````: wider cell, shrunk into the square, or truncated? | Wider cell | 2026-11-16 |
 | 4 | Straightforward or tricky / long subject? | Straightforward | 2026-11-16 |
-| 5 | Default group's name: `Développeur` or `Developer`? | | 2026-11-16 |
-| 6 | Group content: flat list, or families as sub-categories? | | 2026-11-16 |
-| 7 | Developer content: the proposed list, and the straight apostrophe? | | 2026-11-16 |
-| 8 | Multi-line snippets allowed, or one line only? | | 2026-11-16 |
+| 5 | Default group's name: `Développeur` or `Developer`? | `Developer` | 2026-11-17 |
+| 6 | Group content: flat list, or families as sub-categories? | Flat list | 2026-11-17 |
+| 7 | Developer content: the proposed list, and the straight apostrophe? | The list, no apostrophe — "with cs first, then js, ts, xml" | 2026-11-17 |
+| 8 | Multi-line snippets allowed, or one line only? | One line only | 2026-11-17 |
 | 9 | Tab glyph: Segoe Fluent code point, first letter, or colour emoji? | | 2026-11-16 |
 | 10 | Tabs after the special characters' tab, or before it? | | 2026-11-16 |
 | 11 | Details panel's large view of a long snippet: shrunk or widened? | | 2026-11-16 |
@@ -276,4 +287,4 @@ Questions asked by the agent during design, with user responses.
 
 ---
 
-*Last updated: 2026-11-16*
+*Last updated: 2026-11-17*
