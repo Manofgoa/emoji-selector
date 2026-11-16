@@ -83,12 +83,11 @@ Relevant components (from the exploration):
 
 ## Tabs
 
-- **One tab per shown group**, after the special characters' tab (*Open Question: placement*), in the file's order;
+- **One tab per shown group**, after the special characters' tab — the last ones —, in the file's order;
   one section each, its header the group's name. The window's minimum width counts them (`CategoryTabStrip`
   already adds a fixed width per tab).
 - **The glyph**: `icon`, a Segoe Fluent Icons code point in hex (`E943`, *Code*) — the tab glyphs are monochrome,
-  drawn with GDI. Missing or not a hex code point → a default glyph (`SnippetGroups.DefaultIcon`). *(Open Question:
-  glyph code, letter or emoji.)*
+  drawn with GDI. Missing or not a hex code point → a default glyph (`SnippetGroups.DefaultIcon`, `E943` too).
 - **Mapping** (`MainForm`): the single special section becomes a run of *text sections* — the special characters'
   one (when shown) then each shown group's — every one with its own tab: `TabOf` / `SectionOf` map them 1:1,
   `FirstSpecialSection` starts the run, `SnippetSectionCount` counts the shown groups. `SelectNearMatch` scans every
@@ -108,7 +107,9 @@ Relevant components (from the exploration):
   counting, and a custom group or the frequent section still shows them (as a hidden special characters' tab does).
 - A toggle replaces the text sections (`EmojiGrid.ReplaceCategories`) and the tabs (`UpdateTabs`), then
   `AfterSectionsReplaced`, as `SetShowSpecial` does.
-- *(Open Question: a "…" button on the group's header with `Hide group`.)*
+- **"…" button** at the right end of a group's section header (`EmojiCategory.HasMenu`, as the custom groups'): one
+  item, `Hide group` (🙈, the `MenuIcons` constant of both `Hide …`), no confirmation — the same setting as the
+  settings menu's item. Never in search mode. Shown again from `Show snippet groups ▸` only.
 
 ---
 
@@ -126,8 +127,8 @@ shared):
 - **Custom groups**: `emojisByText` holds the snippets after the special characters — a text the catalog or the
   special characters already have stays theirs.
 - **No `Use as tray icon`** (`IsText`). **Copy button** copies the text; its tooltip the first code point.
-- **Details panel**: names, aliases and synonyms rows as for a special character. *(Its large view of a long text:
-  Open Question.)*
+- **Details panel**: names, aliases and synonyms rows as for a special character. Its large view stays the
+  **square**: a text wider than it is shrunk to fit (`EmojiDetailsPanel`), the panel's height unchanged.
 
 ---
 
@@ -220,11 +221,12 @@ The behaviours below are checked by reflection on the dll of a **copy** of the b
       no apostrophe; the code blocks ```` ```cs ```` first, then ```` ```js ````, ```` ```ts ````, ```` ```xml ```` (two
       added), then the rest
 - [x] ~~**Multi-line snippets**: allowed, or one line only?~~ → One line only: a text holding a line break is left out
-- [ ] **Tab glyph**: a Segoe Fluent Icons code point in the JSON (`"icon": "E943"`), the group's first letter, or an
-      emoji drawn in colour?
-- [ ] **Placement of the tabs**: after the special characters' tab (last), or before it?
-- [ ] **Details panel**: a long snippet's large view — shrunk to fit the square, or the left column widened?
-- [ ] **"…" button** on a group's header with `Hide group` (like the custom groups), on top of the settings menu?
+- [x] ~~**Tab glyph**: a Segoe Fluent Icons code point, the group's first letter, or a colour emoji?~~ → A Segoe
+      Fluent Icons code point in the JSON (`"icon": "E943"`), a default glyph when missing or invalid
+- [x] ~~**Placement of the tabs**: after the special characters' tab, or before it?~~ → After it, last
+- [x] ~~**Details panel**: a long snippet's large view — shrunk, or the left column widened?~~ → Shrunk to fit the
+      square
+- [x] ~~**"…" button** on a group's header with `Hide group`?~~ → Yes, on top of the settings menu
 
 ---
 
@@ -249,6 +251,12 @@ Answers to Q&A 5–8: the default group is named `Developer`; a group is a flat 
 is kept without the straight apostrophe, its code blocks reordered — ```` ```cs ```` first, then ```` ```js ```` and
 ```` ```ts ```` (added), ```` ```xml ```` —, the bare ```` ``` ```` and `` ` `` after them; snippets are one line only, a
 text holding a line break left out of the file.
+
+### Iteration 3 — 2026-11-17
+
+Answers to Q&A 9–12: the tab glyph is a Segoe Fluent Icons code point given in the file, `E943` by default; the
+groups' tabs come last, after the special characters'; the details panel shrinks a long snippet into its square;
+a group's header gets a "…" button holding `Hide group`. No open question left.
 
 ---
 
@@ -280,10 +288,10 @@ Questions asked by the agent during design, with user responses.
 | 6 | Group content: flat list, or families as sub-categories? | Flat list | 2026-11-17 |
 | 7 | Developer content: the proposed list, and the straight apostrophe? | The list, no apostrophe — "with cs first, then js, ts, xml" | 2026-11-17 |
 | 8 | Multi-line snippets allowed, or one line only? | One line only | 2026-11-17 |
-| 9 | Tab glyph: Segoe Fluent code point, first letter, or colour emoji? | | 2026-11-16 |
-| 10 | Tabs after the special characters' tab, or before it? | | 2026-11-16 |
-| 11 | Details panel's large view of a long snippet: shrunk or widened? | | 2026-11-16 |
-| 12 | A "…" button with `Hide group` on the group's header? | | 2026-11-16 |
+| 9 | Tab glyph: Segoe Fluent code point, first letter, or colour emoji? | Segoe Fluent code point | 2026-11-17 |
+| 10 | Tabs after the special characters' tab, or before it? | After, last | 2026-11-17 |
+| 11 | Details panel's large view of a long snippet: shrunk or widened? | Shrunk into the square | 2026-11-17 |
+| 12 | A "…" button with `Hide group` on the group's header? | Yes | 2026-11-17 |
 
 ---
 
