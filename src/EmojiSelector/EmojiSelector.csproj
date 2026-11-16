@@ -37,6 +37,12 @@
     <EmbeddedResource Include="Data\SpecialCharacters.json" LogicalName="EmojiSelector.Data.SpecialCharacters.json" WithCulture="false" />
   </ItemGroup>
 
+  <!-- The snippet groups' default: Data/SnippetGroups writes it to snippet-groups.json next to the exe when that file
+       is missing, and falls back on it while the file is not valid. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Data\SnippetGroups.json" LogicalName="EmojiSelector.Data.SnippetGroups.json" WithCulture="false" />
+  </ItemGroup>
+
   <!-- The search synonyms' default list: Data/SearchSynonyms writes it to synonyms.json next to the exe when that file
        is missing, and falls back on it while the file is not valid. -->
   <ItemGroup>

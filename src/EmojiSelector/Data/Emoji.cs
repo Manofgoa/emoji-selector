@@ -48,4 +48,10 @@ internal sealed record Emoji(string Text, string Name, IReadOnlyList<EmojiKeywor
     /// font, never offered as the tray icon; counted by the frequent tab like an emoji.
     /// </summary>
     public bool IsText { get; init; }
+
+    /// <summary>
+    /// A <b>snippet</b> of a snippet group (see <see cref="SnippetGroups"/>) — <see cref="IsText"/> set too: any short
+    /// text, drawn straight by the grid, as many cells wide as it needs, never through the bitmap cache.
+    /// </summary>
+    public bool IsSnippet { get; init; }
 }

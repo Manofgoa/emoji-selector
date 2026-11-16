@@ -1,0 +1,34 @@
+{
+  // Snippet groups: one tab each, after the special characters', in this order. A group: its name, its tab glyph — a
+  // Segoe Fluent Icons code point in hex —, its snippets. A snippet: its text, on one line, then its names and the
+  // aliases the search box finds it by. Read at launch: restart the app after an edit.
+  "groups": [
+    {
+      "name": "Developer",
+      "icon": "E943",
+      "snippets": [
+        { "text": "```cs", "name": "C# code block", "frenchName": "bloc de code C#", "aliases": ["cs", "csharp", "c#"] },
+        { "text": "```js", "name": "JavaScript code block", "frenchName": "bloc de code JavaScript", "aliases": ["js", "javascript"] },
+        { "text": "```ts", "name": "TypeScript code block", "frenchName": "bloc de code TypeScript", "aliases": ["ts", "typescript"] },
+        { "text": "```xml", "name": "XML code block", "frenchName": "bloc de code XML", "aliases": ["xml", "html"] },
+        { "text": "```", "name": "code block", "frenchName": "bloc de code", "aliases": ["```", "code"] },
+        { "text": "`", "name": "backtick", "frenchName": "accent grave", "aliases": ["`", "backtick", "grave"] },
+        { "text": "```json", "name": "JSON code block", "frenchName": "bloc de code JSON", "aliases": ["json"] },
+        { "text": "```bash", "name": "Bash code block", "frenchName": "bloc de code Bash", "aliases": ["bash", "sh"] },
+        { "text": "```powershell", "name": "PowerShell code block", "frenchName": "bloc de code PowerShell", "aliases": ["powershell", "ps"] },
+        { "text": "```sql", "name": "SQL code block", "frenchName": "bloc de code SQL", "aliases": ["sql"] },
+        { "text": "~", "name": "tilde", "frenchName": "tilde", "aliases": ["~", "tilde"] },
+        { "text": "|", "name": "vertical bar", "frenchName": "barre verticale", "aliases": ["|", "pipe"] },
+        { "text": "\\", "name": "backslash", "frenchName": "barre oblique inversée", "aliases": ["\\", "backslash", "antislash"] },
+        { "text": "{}", "name": "braces", "frenchName": "accolades", "aliases": ["{}", "{", "braces"] },
+        { "text": "[]", "name": "brackets", "frenchName": "crochets", "aliases": ["[]", "[", "brackets"] },
+        { "text": "=>", "name": "arrow", "frenchName": "flèche", "aliases": ["=>", "lambda"] },
+        { "text": "->", "name": "thin arrow", "frenchName": "flèche fine", "aliases": ["->"] },
+        { "text": "!=", "name": "not equal", "frenchName": "différent", "aliases": ["!="] },
+        { "text": "&&", "name": "logical and", "frenchName": "et logique", "aliases": ["&&", "and"] },
+        { "text": "||", "name": "logical or", "frenchName": "ou logique", "aliases": ["||", "or"] },
+        { "text": "??", "name": "null-coalescing", "frenchName": "coalescence nulle", "aliases": ["??"] }
+      ]
+    }
+  ]
+}

@@ -157,12 +157,18 @@ internal static class SpecialCharacters
     // A special character as an emoji of the grid: its names, then its aliases as its tags in both languages — the
     // details panel shows them, and they are keywords. Every alias typed whole ranks it first, like an emoji's
     // characters, and so does the character itself when it is a symbol (« ranks « first; É is a letter, e would).
-    private static Emoji CreateCharacter(CharacterEntry entry)
+    private static Emoji CreateCharacter(CharacterEntry entry) =>
+        CreateText(entry.Character!, entry.Name, entry.FrenchName, entry.Aliases);
+
+    /// <summary>
+    /// A text of the grid — a special character, a snippet —: its names, then its aliases as its tags in both
+    /// languages, searched like a special character's.
+    /// </summary>
+    internal static Emoji CreateText(string text, string? englishName, string? frenchNameEntry, IEnumerable<string?>? aliasEntries)
     {
-        string text = entry.Character!;
-        string name = entry.Name ?? "";
-        string frenchName = entry.FrenchName ?? "";
-        string[] aliases = (entry.Aliases ?? []).Where(alias => !string.IsNullOrWhiteSpace(alias)).Select(alias => alias!.Trim())
+        string name = englishName ?? "";
+        string frenchName = frenchNameEntry ?? "";
+        string[] aliases = (aliasEntries ?? []).Where(alias => !string.IsNullOrWhiteSpace(alias)).Select(alias => alias!.Trim())
             .Distinct().ToArray();
         (string Label, string[] Tags)[] languages = [(name, aliases), (frenchName, aliases)];
         IEnumerable<string> ownKey = text.Any(character => !char.IsLetterOrDigit(character)) ? [text] : [];

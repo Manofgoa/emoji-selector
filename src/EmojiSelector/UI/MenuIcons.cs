@@ -26,6 +26,7 @@ internal static class MenuIcons
     public const string CustomGroups = "❤️"; // ❤️ — the custom tab's heart
     public const string SubCategories = "\U0001F5C2️"; // 🗂️
     public const string SpecialCharacters = "\U0001F523"; // 🔣
+    public const string SnippetGroups = "✂️"; // ✂️
     public const string French = "\U0001F1EB\U0001F1F7"; // 🇫🇷 — a flag image
     public const string Zoom = "\U0001F50D"; // 🔍
     public const string Tone = "\U0001F3A8"; // 🎨
