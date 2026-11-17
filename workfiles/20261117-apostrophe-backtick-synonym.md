@@ -141,6 +141,7 @@ Questions asked by the agent during design, with user responses.
 | # | Question | Answer | Date |
 |---|---|---|---|
 | 1 | Scoping batch: which snippets `'` finds, mechanism, order against `‘` `’`, depth | Not answered as such — "`'` should simply be an alias / synonym of `` ` ``" | 2026-11-17 |
+| 2 | Open questions: code blocks with a language, symmetry, order | | 2026-11-17 |
 
 ---
 
