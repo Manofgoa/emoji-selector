@@ -156,7 +156,7 @@ Questions asked by the agent during design, with user responses.
 |---|---|---|---|
 | 1 | Scoping batch: which snippets `'` finds, mechanism, order against `‘` `’`, depth | Not answered as such — "`'` should simply be an alias / synonym of `` ` ``" | 2026-11-17 |
 | 2 | Open questions: code blocks with a language, symmetry, order | Every snippet's text a symbol keyword; both ways; the existing order | 2026-11-17 |
-| 3 | Go: scope (No / Code / Code, tests and docs) and where (current checkout / worktree) | | 2026-11-17 |
+| 3 | Would the `'` ⇔ `` ` `` mapping live in `Synonyms.json`? (user) — Answered: no in the current design (entries are letters and digits only, a typed symbol never expands, synonym finds go to their own section); asked: in `Fold` or a symbol equivalence in `synonyms.json`? | | 2026-11-17 |
 
 ---
 
