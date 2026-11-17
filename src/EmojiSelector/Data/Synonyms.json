@@ -1,6 +1,8 @@
 // Search synonyms: each group lists equivalent words, English and French mixed. A word typed whole in the search box
 // also finds the emojis holding another word of its group — after the emojis found by their own keywords.
-// One word per entry: an entry with a space or a symbol is ignored. Edits are read at the next launch.
+// One word per entry: an entry with a space is ignored, and so is one holding a symbol — unless the entry is a single
+// symbol: the symbols of a group are the same character for the search, each finding the other's emojis among the
+// direct results. Edits are read at the next launch.
 {
   "groups": [
     // Feelings
@@ -92,6 +94,9 @@
     ["cold", "froid", "frozen", "gelé", "glacé"],
     ["rain", "rainy", "pluie", "pleuvoir", "pluvieux"],
     ["snow", "neige", "neiger"],
-    ["sun", "sunny", "soleil", "ensoleillé"]
+    ["sun", "sunny", "soleil", "ensoleillé"],
+
+    // Symbols: the apostrophe for the backtick, awkward to type (AltGr+7 on AZERTY) — ' finds the code blocks
+    ["'", "`"]
   ]
 }

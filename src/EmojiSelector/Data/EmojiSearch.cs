@@ -22,6 +22,11 @@ namespace EmojiSelector.Data;
 /// a word of a group it starts, equal to a whole keyword word. Such an emoji goes to a second list, after every emoji
 /// whose typed words all match on their own; among them, the same keys, a synonym counting as a tag's whole word.
 /// </para>
+/// <para>
+/// The <b>symbol groups</b> of the synonyms (<c>'</c>, <c>`</c>) are no alternatives: their symbols are one character on
+/// both sides — the typed words and the emoji's character keys and symbol keywords, read through
+/// <see cref="SearchSynonyms.Canonical"/> —, so what they find is a direct match.
+/// </para>
 /// </remarks>
 internal static class EmojiSearch
 {
@@ -67,7 +72,7 @@ internal static class EmojiSearch
         SearchSynonyms? synonyms = null,
         IReadOnlyDictionary<string, int>? useOrder = null)
     {
-        TypedWord[] typed = TypedWords(text);
+        TypedWord[] typed = TypedWords(text, synonyms);
         if (typed.Length == 0)
         {
             return SearchResults.None;
@@ -79,7 +84,7 @@ internal static class EmojiSearch
         // the unused ones share the last place.
         var ranked = categories
             .SelectMany(category => category.Emojis)
-            .Select(emoji => (Emoji: emoji, Rank: RankOf(emoji, typed, alternatives)))
+            .Select(emoji => (Emoji: emoji, Rank: RankOf(emoji, typed, alternatives, synonyms)))
             .Where(result => result.Rank is not null)
             .Select(result => (result.Emoji, Rank: result.Rank!.Value))
             .OrderBy(result => useOrder is not null && useOrder.TryGetValue(result.Emoji.Text, out int used) ? used : int.MaxValue)
@@ -147,7 +152,7 @@ internal static class EmojiSearch
     /// </summary>
     public static IReadOnlyList<(int Start, int Length)> MatchSpans(string raw, string text, SearchSynonyms? synonyms = null)
     {
-        TypedWord[] typed = TypedWords(text);
+        TypedWord[] typed = TypedWords(text, synonyms);
         if (typed.Length == 0)
         {
             return [];
@@ -155,7 +160,7 @@ internal static class EmojiSearch
 
         IReadOnlyList<string>[] alternatives = AlternativesOf(typed, synonyms);
         var normalized = new MappedText(raw, Normalize);
-        var folded = new MappedText(raw, Fold);
+        var folded = new MappedText(raw, part => synonyms is null ? Fold(part) : synonyms.Canonical(Fold(part)));
         var spans = new List<(int Start, int End)>();
         for (int index = 0; index < typed.Length; index++)
         {
@@ -205,10 +210,11 @@ internal static class EmojiSearch
 
     private static bool HasSymbol(string word) => word.Any(character => !char.IsLetterOrDigit(character));
 
-    // A word folding to nothing — combining marks alone — is left out: it would be contained in every keyword.
-    private static TypedWord[] TypedWords(string text) => text
+    // A word folding to nothing — combining marks alone — is left out: it would be contained in every keyword. Its
+    // symbols are read through the synonyms' symbol groups, as the emojis' keys are (see RankOf).
+    private static TypedWord[] TypedWords(string text, SearchSynonyms? synonyms) => text
         .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
-        .Select(word => new TypedWord(Fold(word), Words(word)))
+        .Select(word => new TypedWord(synonyms is null ? Fold(word) : synonyms.Canonical(Fold(word)), Words(word)))
         .Where(word => word.Folded.Length > 0)
         .ToArray();
 
@@ -218,15 +224,16 @@ internal static class EmojiSearch
         [.. typed.Select(word => synonyms is null || word.HasSymbol ? [] : synonyms.AlternativesOf(word.Folded))];
 
     // Null when a typed word matches nothing in the emoji, neither on its own nor through one of its synonyms.
-    private static Rank? RankOf(Emoji emoji, TypedWord[] typed, IReadOnlyList<string>[] alternatives)
+    private static Rank? RankOf(Emoji emoji, TypedWord[] typed, IReadOnlyList<string>[] alternatives, SearchSynonyms? synonyms)
     {
+        SearchSynonyms.SymbolKeys keys = synonyms?.KeysOf(emoji) ?? new(emoji.CharacterKeys, emoji.SymbolKeywords);
         int worstTier = Character;
         double lowestCoverage = 1;
         int nameMatches = 0;
         bool viaSynonym = false;
         for (int index = 0; index < typed.Length; index++)
         {
-            Match[]? matches = MatchesOf(emoji, typed[index]);
+            Match[]? matches = MatchesOf(emoji, keys, typed[index]);
             if (matches is null && SynonymMatch(emoji, alternatives[index]) is Match synonym)
             {
                 matches = [synonym];
@@ -268,10 +275,11 @@ internal static class EmojiSearch
     }
 
     // One typed word against the emoji: one match — or, for a word holding a symbol that no symbol keyword holds, one
-    // per letters-and-digits part, as if typed apart. Null when it does not match.
-    private static Match[]? MatchesOf(Emoji emoji, TypedWord word)
+    // per letters-and-digits part, as if typed apart. Null when it does not match. Its character keys and symbol
+    // keywords come from keys: read through the synonyms' symbol groups.
+    private static Match[]? MatchesOf(Emoji emoji, SearchSynonyms.SymbolKeys keys, TypedWord word)
     {
-        if (emoji.CharacterKeys.Contains(word.Folded))
+        if (keys.CharacterKeys.Contains(word.Folded))
         {
             return [new Match(Character, 1, IsName: true)];
         }
@@ -281,7 +289,7 @@ internal static class EmojiSearch
             return BestMatch(emoji.Keywords, word.Folded) is Match match ? [match] : null;
         }
 
-        if (BestMatch(emoji.SymbolKeywords, word.Folded) is Match symbol)
+        if (BestMatch(keys.SymbolKeywords, word.Folded) is Match symbol)
         {
             return [symbol];
         }

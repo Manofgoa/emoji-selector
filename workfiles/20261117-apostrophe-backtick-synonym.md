@@ -29,13 +29,18 @@ embedded default (`Data/Synonyms.json`).
 Today the file cannot hold it: an entry is one word **once normalized** (letters and digits), so `'` normalizes to
 nothing and is left out; and a typed word holding a symbol never expands (`EmojiSearch.AlternativesOf`). Both change:
 
-- **A symbol entry**: an entry that is **one character, neither a letter nor a digit** (after trimming) is kept as a
-  **symbol**, folded (`EmojiSearch.Fold`). The symbols of a group are equivalent among themselves — two at least —, its
-  words among themselves, as today; a group may hold either or both. Any other entry holding a symbol (`:)`, `<<`,
-  `d'or`) is still left out: one character for one keeps the highlight's positions right.
-- **A character equivalence, not a word synonym**: every character of a symbol group is read as
-  the group's **first** symbol, on **both sides** of the search — the typed word, and an emoji's character keys and
-  symbol keywords —, and in the details panel's highlight (`MatchSpans`'s folded text). It extends `Fold` with the
+- **A symbol entry**: an entry that is **one character, neither a letter, a digit nor a space** (after trimming and
+  folding — `’` reads as `'`) is kept as a **symbol** (`SearchSynonyms.SymbolOf`). The symbols of a group are
+  equivalent among themselves — two at least —, its words among themselves, as today; a group may hold either or both.
+  Any other entry holding a symbol (`:)`, `<<`, `d'or`) is still left out: one character for one keeps the highlight's
+  positions right.
+- **Classes**: groups sharing a symbol are joined into one class (`SearchSynonyms.SymbolClasses`) — `["'", "`"]` and
+  `["`", "´"]` make `'`, `` ` ``, `´` one character —; the class's **first** symbol in the file is the one the others
+  are read as.
+- **A character equivalence, not a word synonym**: every symbol of a class is read as the class's **first** symbol
+  (`SearchSynonyms.Canonical`), on **both sides** of the search — the typed word, and an emoji's character keys and
+  symbol keywords (`SearchSynonyms.KeysOf`, cached per emoji) —, and in the details panel's highlight (`MatchSpans`'s
+  folded text). It extends `Fold` with the
   user's groups, the way `Fold` already reads `’` as `'` (that one stays in the code). So:
   - `'` and `` ` `` are **the same character** for the search, both ways (*Symmetry* below);
   - their finds are **direct matches**, ranked by the existing keys in the `Search results` section — not the
@@ -56,7 +61,8 @@ nothing and is left out; and a typed word holding a symbol never expands (`Emoji
 Today a snippet's text is only a **character key**, matched when typed whole (`SpecialCharacters.CreateText`,
 `ownKey`); its symbol keywords come from its names and aliases (```` ```cs ````'s: `c#`) — so `` ` `` does not find
 ```` ```cs ````. **Every snippet's text** joins its **symbol keywords** too: its words holding a symbol, split at spaces
-(`EmojiSearch.SymbolWords`), as **name** keywords — the text is the snippet itself.
+(`EmojiSearch.SymbolWords`), as **name** keywords, before its own — the text is the snippet itself
+(`SnippetGroups.CreateSnippet`).
 
 - A typed part of a snippet then finds it, as a part of a name does: `'` or `` ` `` → every code block; `=` → `=>`
   `!=`; `-` or `>` → `->` (`=>` too for `>`); `&` → `&&`; `|` → `||` (`|` itself first, its character key); `?` →
@@ -69,8 +75,8 @@ Today a snippet's text is only a **character key**, matched when typed whole (`S
 
 | Tier | Found | Why |
 |---|---|---|
-| Character, typed whole | `‘` `’` (special characters, alias `'`), then `` ` `` (snippet, alias and text `` ` ``) | Character keys folded to `'`; special characters searched before the snippets |
-| Start of a word | ```` ``` ````, then ```` ```cs ```` ```` ```js ```` ```` ```ts ```` ```` ```xml ```` ```` ```sql ```` ```` ```json ```` ```` ```bash ```` ```` ```powershell ```` | Their text a symbol keyword, folded to `'''`, `'''cs`…, starting with `'`; the most of the word covered first |
+| Character, typed whole | `‹` `›` `‘` `’` `′` (special characters, alias `'`), then `` ` `` (snippet, alias and text `` ` ``) | Character keys read as `'`; special characters searched before the snippets |
+| Start of a word | `″` (alias `''`), ```` ``` ````, then ```` ```cs ```` ```` ```js ```` ```` ```ts ```` ```` ```xml ```` ```` ```sql ```` ```` ```json ```` ```` ```bash ```` ```` ```powershell ```` | Their text a symbol keyword, read as `'''`, `'''cs`…, starting with `'`; the most of the word covered first |
 | Anywhere | The catalog's emojis whose names or tags hold an apostrophe (🕐 *one o’clock*, 🥇 *médaille d’or*…) | Unchanged |
 
 The used ones come first, as for any search (*Search Box* § *Ranking*). The order is the existing ranking's — no
@@ -88,9 +94,10 @@ snippets. The accented capitals' aliases follow too: `e'` finds È (alias ``e` `
 - **RULES.md** § *Search Box* § *Synonyms*: the symbol entries and groups, read as one character on both sides, direct
   matches; the default's `'` / `` ` `` group; § *Snippet Groups*: the
   text among the symbol keywords, a typed part finding the snippet, `'` finding the backtick snippets.
-- **README.md / README.fr.md**, *Snippet groups*: a snippet is also found by a part of its text (`=` finds `=>`), and
-  `'` stands for the backtick — so `'` finds every code block (```` ```cs ````, `` ` ``), the backtick being awkward
-  to type; *Search box* / synonyms paragraph: a group may also hold single symbols, read as the same character.
+- **README.md / README.fr.md**, *Snippet groups*: a snippet is also found by a part of its text (`=` finds `=>`);
+  *Synonyms*: a group may also hold single symbols, read as the same character, the exe's list making `'` stand for the
+  backtick — `'` finds every code block —, the `≈` line, one symbol per entry, and an older `synonyms.json` lacking the
+  group (add it by hand, or reset).
 - **GLOSSARY.md / GLOSSARY.fr.md**, *Synonym*: a group may also hold single symbols (`'`, `` ` ``), the same character
   for the search.
 
@@ -175,6 +182,29 @@ symbol, not a symbol inside a keyword. No open question left.
 Go given: code, unit tests (reflection checks — no test project) and documentation, in a worktree on
 `feature/apostrophe-backtick-synonym`. The scope is the design sections above, frozen.
 
+### Iteration 6 — 2026-11-17 — 🧭 Implementation choices
+
+No rule broken. Choices the design did not state:
+
+- **Classes**: symbol groups sharing a symbol are joined into one class (union-find, `SearchSynonyms.SymbolClasses`), the
+  class's first symbol in the file the one the others are read as — an equivalence of characters is transitive by
+  nature, unlike the word synonyms' alternatives.
+- **A symbol entry is one UTF-16 character**: a symbol outside the BMP (an emoji) is not a symbol entry — the
+  highlight's one-for-one mapping works per `char`.
+- **Keys cached per emoji** (`SearchSynonyms.KeysOf`, a `ConditionalWeakTable`, like `SynonymsOf`): the emoji's own lists
+  when there is no symbol group, so `SearchSynonyms.Empty` searches exactly as before. `GroupCount` keeps counting the
+  word groups; `SymbolClassCount` is new.
+- **A snippet's text keywords come before its own symbol keywords**, distinct by word: ```` ``` ````, also an alias, is
+  then a name keyword.
+- **What `'` finds with the embedded data** is wider than the design's table said: `‹ › ′` carry the alias `'` too, and
+  `″` (alias `''`) starts with it — they come before `` ` `` / the code blocks, as the existing ranking puts them. The
+  table is corrected.
+- **Commits**: the details panel's row (`SynonymsOf`) lives in `SearchSynonyms` and went in the symbol groups' commit,
+  not one of its own.
+- **Checks**: 29 reflection checks on a copy of the build folder, all passing; two captures (`PrintWindow`) — `'` in
+  the box (`‹ › ‘ ’ ′`, `` ` ``, `″`, the code blocks, then the catalog) and `backtick` (the `≈ '` row). The copy had no
+  cache yet: the green cells are the pre-render not done.
+
 ---
 
 ## Implementation Log
@@ -184,10 +214,10 @@ says so rather than staying blank.
 
 | Step | Iteration | Date | Notes |
 |---|---|---|---|
-| Code | | | |
-| Unit tests | | | No test project: reflection checks on a copy of the build folder |
-| README | | | |
-| RULES.md | | | |
+| Code | 6 | 2026-11-17 | Symbol groups (with the details panel's row), then the snippets' text keywords — two commits |
+| Unit tests | 6 | 2026-11-17 | No test project: 29 reflection checks on a copy of the build folder, all passing; two captures |
+| README | 6 | 2026-11-17 | English and French, with the glossaries |
+| RULES.md | 6 | 2026-11-17 | *Synonyms* (symbol entries, symbol groups, the row), *Snippet Groups* |
 
 ---
 

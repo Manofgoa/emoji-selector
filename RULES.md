@@ -824,7 +824,11 @@ custom groups like the emojis.
     shows them.
 - **A snippet is an `Emoji`** with `IsText` and `IsSnippet` set, built as a special character is
   (`SpecialCharacters.CreateText`): names, aliases as tags, keywords, symbol keywords, character keys — the text
-  itself when it holds a symbol, so ```` ```cs ```` typed whole finds it first. Searched **after the special
+  itself when it holds a symbol, so ```` ```cs ```` typed whole finds it first. Its **text's words holding a symbol**
+  are **name symbol keywords** too, before its own (`SnippetGroups.CreateSnippet`; origin:
+  `workfiles/20261117-apostrophe-backtick-synonym.md`): a typed part finds it — `=` → `=>` `!=`, `>` → `->` `=>`, `'` or
+  `` ` `` → every code block (see *Search Box* § *Synonyms*, symbol groups); a special character's are left as they
+  are. Searched **after the special
   characters, before the catalog** (`MainForm.SearchedSections`), near mode included. Inserted bare, counted,
   copied, put in a custom group (`emojisByText`, after the special characters) like a special character; **no `Use as
   tray icon`**.
@@ -983,18 +987,29 @@ starting a word of a group also looks for the words of that group — `bag` and 
 
 - **`synonyms.json`, next to the exe** (`Data/SearchSynonyms.cs`), **the user's to edit**: `{ "groups": [ ["car",
   "auto", "voiture", "bagnole"], … ] }`, a group an array of words, English and French mixed — the keywords are both
-  at once. Comments and trailing commas are read.
+  at once —, or of **symbols** (see *Symbol groups* below). Comments and trailing commas are read.
 - **Its default** is embedded (`Data/Synonyms.json`, `EmbeddedResource`): 83 groups of everyday words Emojibase lacks
-  or spreads over other emojis — familiar French and English, feelings, abbreviations (`mdr`, `thx`, `bagnole`, `osef`).
+  or spreads over other emojis — familiar French and English, feelings, abbreviations (`mdr`, `thx`, `bagnole`, `osef`)
+  —, then one symbol group, `["'", "`"]`: the apostrophe for the backtick, awkward to type on AZERTY.
 - **At launch** (`SearchSynonyms.Load`), exactly as `special-characters.json` (see *Special Characters Tab*): missing →
   written from the default (`.tmp` then a replace), then used; valid → used as it is, **never rewritten**; invalid —
   not JSON, or no `groups` list — → **kept as it is**, the default used in memory, a **warning** on the window's first
   show (`MainForm.InvalidSpecialText`, the file's name in it; after the special characters' when both are invalid, one
   box after the other); unreadable, or a folder that cannot be written → the default in memory, never an error.
 - **Lenient inside a valid file**: a group that is not an array, or an entry that is not a string, is left out; an
-  entry is **one word** once normalized (`EmojiSearch.Words`: letters and digits, case and diacritics ignored) — an
-  entry giving none or several (`pomme de terre`, `:)`) is left out; a group left with fewer than two words is left
-  out; a word given twice counts once.
+  entry is **one word** once normalized (`EmojiSearch.Words`: letters and digits, case and diacritics ignored), or
+  **one symbol** — one character, neither a letter, a digit nor a space, once trimmed and folded (`’` read as `'`) —:
+  an entry giving neither (`pomme de terre`, `:)`, `<<`, `d'or`) is left out; a group keeps its words when it has two at
+  least, its symbols likewise — a group may hold both —; a word or a symbol given twice counts once.
+  `SearchSynonyms.GroupCount` counts the groups of words, `SymbolClassCount` the classes of symbols.
+- **Symbol groups** (`SearchSynonyms.Canonical`; origin: `workfiles/20261117-apostrophe-backtick-synonym.md`): the
+  symbols of a group are **one character** for the search — no alternative, no `Synonyms` section. Groups sharing a
+  symbol are joined into one class; every symbol of a class is read as its **first** in the file, on **both sides**: the
+  typed words (`EmojiSearch.TypedWords`), the emojis' character keys and symbol keywords (`SearchSynonyms.KeysOf`, cached
+  per emoji), and the highlight's folded text (`MatchSpans`). So `'` and `` ` `` find each other's emojis as **direct
+  matches**, ranked by the usual keys: `'` → `‹ › ‘ ’ ′` (alias `'`), `` ` ``, `″`, ```` ``` ```` then every code block,
+  then the catalog's apostrophes (*o’clock*); `` ` `` the same. One character for one: the highlight's positions stay
+  right. An existing `synonyms.json` — never rewritten — lacks the default's group until the user adds it or resets.
 - An edit is read at the **next launch**; `Open app folder` finds the file. No settings item. `Reset all settings…`
   deletes it: the default comes back at the restart (see *Reset All Settings*).
 - **The trigger** (`SearchSynonyms.AlternativesOf`): a typed word **without symbol**, folded, of at least **2 letters**
@@ -1019,7 +1034,9 @@ starting a word of a group also looks for the words of that group — `bag` and 
   highlights `car`.
 - **The details panel's synonyms row** (see *Details Panel*): the emoji's own synonyms
   (`SearchSynonyms.SynonymsOf`) — the other words of every group holding one of its keyword words, its keyword words left
-  out, in the file's order, cached per emoji.
+  out, in the file's order, cached per emoji —, then the **symbols** of every class holding one of its character keys
+  that is itself one symbol (an alias or its text, typed whole), its own left out: `` ` `` → `'`, `‘` / `’` → `` ` ``. A
+  symbol only inside a keyword (*o’clock*, ```` ```cs ````) adds nothing.
 - An agent checking them calls `SearchSynonyms.Parse` / `Load` / `AlternativesOf` / `SynonymsOf`, `EmojiSearch.Find` /
   `MatchSpans` and `AppReset` by reflection on the dll of a **copy** of the build folder (`APP_CONTEXT_BASE_DIRECTORY`,
   see *Reset All Settings*), and sees the sections and the row by typing a search into the box (`WM_SETTEXT`) and

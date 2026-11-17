@@ -130,10 +130,7 @@ internal static class SnippetGroups
             List<Emoji> snippets = (group.Snippets ?? [])
                 .Where(entry => !string.IsNullOrEmpty(entry?.Text) && !entry.Text.Any(character => character is '\r' or '\n')
                     && seen.Add(entry.Text))
-                .Select(entry => SpecialCharacters.CreateText(entry!.Text!, entry.Name, entry.FrenchName, entry.Aliases) with
-                {
-                    IsSnippet = true,
-                })
+                .Select(entry => CreateSnippet(entry!))
                 .ToList();
             if (snippets.Count > 0)
             {
@@ -142,6 +139,24 @@ internal static class SnippetGroups
         }
 
         return groups;
+    }
+
+    // A snippet: a text of the grid, searched like a special character — and its text's words holding a symbol are
+    // name symbol keywords too, first, so a typed part of it finds it: ' (or `) finds ```cs, = finds => and !=.
+    private static Emoji CreateSnippet(SnippetEntry entry)
+    {
+        Emoji snippet = SpecialCharacters.CreateText(entry.Text!, entry.Name, entry.FrenchName, entry.Aliases);
+        return snippet with
+        {
+            IsSnippet = true,
+            SymbolKeywords =
+            [
+                .. EmojiSearch.SymbolWords(entry.Text!)
+                    .Select(word => new EmojiKeyword(word, IsName: true))
+                    .Concat(snippet.SymbolKeywords)
+                    .DistinctBy(keyword => keyword.Word),
+            ],
+        };
     }
 
     /// <summary>
