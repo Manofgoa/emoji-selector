@@ -170,6 +170,11 @@ Answered: the symbol groups' finds are direct matches; the user's existing `syno
 holds); the details panel's synonyms row lists the symbol equivalents too — for a character key that is a group's
 symbol, not a symbol inside a keyword. No open question left.
 
+### Iteration 5 — 2026-11-17 — ✅ Implemented
+
+Go given: code, unit tests (reflection checks — no test project) and documentation, in a worktree on
+`feature/apostrophe-backtick-synonym`. The scope is the design sections above, frozen.
+
 ---
 
 ## Implementation Log
@@ -196,7 +201,7 @@ Questions asked by the agent during design, with user responses.
 | 2 | Open questions: code blocks with a language, symmetry, order | Every snippet's text a symbol keyword; both ways; the existing order | 2026-11-17 |
 | 3 | Would the `'` ⇔ `` ` `` mapping live in `Synonyms.json`? (user) — Answered: no in the current design (entries are letters and digits only, a typed symbol never expands, synonym finds go to their own section); asked: in `Fold` or a symbol equivalence in `synonyms.json`? | In `synonyms.json` | 2026-11-17 |
 | 4 | Symbol groups: direct matches or the `Synonyms` section; existing `synonyms.json`; details panel's row | Direct matches; leave the file; yes, the row lists them | 2026-11-17 |
-| 5 | Go: scope (No / Code / Code, tests and docs) and where (current checkout / worktree) | | 2026-11-17 |
+| 5 | Go: scope (No / Code / Code, tests and docs) and where (current checkout / worktree) | Code, tests and docs — in a worktree | 2026-11-17 |
 
 ---
 
