@@ -9,8 +9,8 @@ namespace EmojiSelector.Data;
 /// <summary>
 /// The app's settings, in <see cref="FileName"/> next to the exe: the size the user resized the window to, its client
 /// area in logical pixels (96 DPI), the window's opacity, the emoji the user chose for the tray icon, whether the
-/// frequent tab is shown, the details panel's French row and highlight colour, whether it always shows the tone swatch,
-/// the default skin tone, and the emojis' zoom.
+/// frequent tab is shown, the snippet groups hidden, the details panel's French row and highlight colour, whether it
+/// always shows the tone swatch, the default skin tone, and the emojis' zoom.
 /// A write keeps the keys it does not know, should later settings add some.
 /// </summary>
 /// <remarks>
@@ -31,6 +31,7 @@ internal static class SettingsFile
     private const string ShowSpecialKey = "showSpecial";
     private const string ShowEmojiSubcategoriesKey = "showEmojiSubcategories";
     private const string ShowSpecialSubcategoriesKey = "showSpecialSubcategories";
+    private const string HiddenSnippetGroupsKey = "hiddenSnippetGroups";
     private const string ShowFrenchKey = "showFrench";
     private const string AlwaysShowSkinToneKey = "alwaysShowSkinTone";
     private const string HighlightColorKey = "highlightColor";
@@ -109,6 +110,23 @@ internal static class SettingsFile
     {
         JsonObject settings = Read() ?? [];
         settings[ShowSpecialKey] = show;
+        Write(settings);
+    }
+
+    /// <summary>
+    /// The names of the snippet groups hidden by the user; none when the file, the key or a readable list is missing.
+    /// An entry that is not a string is skipped.
+    /// </summary>
+    public static IReadOnlySet<string> ReadHiddenSnippetGroups() =>
+        Read()?[HiddenSnippetGroupsKey] is JsonArray names
+            ? names.OfType<JsonValue>().Select(name => name.TryGetValue(out string? text) ? text : null).OfType<string>().ToHashSet()
+            : new HashSet<string>();
+
+    /// <summary>Saves the names of the hidden snippet groups.</summary>
+    public static void WriteHiddenSnippetGroups(IEnumerable<string> names)
+    {
+        JsonObject settings = Read() ?? [];
+        settings[HiddenSnippetGroupsKey] = new JsonArray([.. names.Select(name => (JsonNode?)JsonValue.Create(name))]);
         Write(settings);
     }
 

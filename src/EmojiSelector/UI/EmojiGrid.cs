@@ -109,6 +109,10 @@ internal sealed class EmojiGrid : Control
     // inserts nothing.
     private bool ignoreClick;
 
+    // The snippets' font (see SnippetFont) and their texts' widths in it.
+    private Font? snippetFont;
+    private readonly Dictionary<string, int> snippetWidths = [];
+
     /// <param name="categories">The sections, in order.</param>
     /// <param name="emojis">
     /// Every emoji the sections can show, each once, in grid order: the ones pre-rendered, then their skin-tone variants.
@@ -132,8 +136,9 @@ internal sealed class EmojiGrid : Control
         this.UpdateScrollBar();
 
         // In grid order: the first screen is ready first — in yellow; the variants come after every emoji. A special
-        // character is drawn as text, unless an emoji of the catalog has its text.
-        List<Emoji> preRendered = [.. emojis];
+        // character is drawn as text, unless an emoji of the catalog has its text. A snippet is never pre-rendered: the
+        // grid draws its text straight, as wide as it is.
+        List<Emoji> preRendered = [.. emojis.Where(emoji => !emoji.IsSnippet)];
         HashSet<string> emojiTexts = [.. preRendered.Where(emoji => !emoji.IsText).Select(emoji => emoji.Text)];
         this.bitmaps = new EmojiBitmapCache(preRendered
             .Select(emoji => emoji.Text)
@@ -682,8 +687,13 @@ internal sealed class EmojiGrid : Control
         {
             Rectangle cell = this.layout.CellBounds(section, index);
             cell.Offset(0, -offset);
-            Bitmap? bitmap = this.bitmaps.TryGet(this.ShownText(this.sections[section].Emojis[index]));
-            if (bitmap is null)
+            Emoji emoji = this.sections[section].Emojis[index];
+            Bitmap? bitmap = emoji.IsSnippet ? null : this.bitmaps.TryGet(this.ShownText(emoji));
+            if (emoji.IsSnippet)
+            {
+                this.PaintSnippet(graphics, emoji.Text, cell, emojiSize, this.sections[section].Captions?[index]);
+            }
+            else if (bitmap is null)
             {
                 using var missingBrush = new SolidBrush(MissingColor);
                 graphics.FillRectangle(missingBrush, Rectangle.Inflate(cell, -1, -1));
@@ -718,6 +728,74 @@ internal sealed class EmojiGrid : Control
             using var bar = new SolidBrush(SystemColors.Highlight);
             graphics.FillRectangle(bar, gap.X - barWidth / 2, gap.Y - offset, barWidth, this.layout.RowHeight(reordered));
         }
+    }
+
+    // A snippet's text, drawn straight in its cell — as wide as its span —, like a special character's: the text font at
+    // its share of the emoji's size, centred, raised a little; at the top of a captioned cell, its caption under it.
+    private void PaintSnippet(Graphics graphics, string text, Rectangle cell, int emojiSize, string? caption)
+    {
+        const TextFormatFlags Centred = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+            | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+        int raise = (int)Math.Round(emojiSize * EmojiRenderer.TextRaiseScale);
+        Rectangle square = caption is null
+            ? new Rectangle(cell.X, cell.Y + (cell.Height - emojiSize) / 2 - raise, cell.Width, emojiSize)
+            : new Rectangle(cell.X, cell.Y + this.LogicalToDeviceUnits(LogicalCaptionedEmojiTop) - raise, cell.Width, emojiSize);
+        UI.Glass.DrawText(graphics, this.glass, text, this.SnippetFont, square, SystemColors.ControlText, Centred);
+        if (caption is not null)
+        {
+            int captionTop = square.Bottom + raise;
+            var band = new Rectangle(cell.X, captionTop, cell.Width, cell.Bottom - captionTop);
+            UI.Glass.DrawText(graphics, this.glass, caption, this.captionFont, band, SystemColors.GrayText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.Top | TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    // The snippets' font: the special characters' — Segoe UI at their share of the emoji's size —, in pixels; built
+    // again when the size changes (DPI, zoom), the measured widths with it.
+    private Font SnippetFont
+    {
+        get
+        {
+            float size = this.EmojiSize * EmojiRenderer.TextFontScale;
+            if (this.snippetFont is null || this.snippetFont.Size != size)
+            {
+                this.snippetFont?.Dispose();
+                this.snippetFont = new Font(EmojiRenderer.TextFontFamily, size, GraphicsUnit.Pixel);
+                this.snippetWidths.Clear();
+            }
+
+            return this.snippetFont;
+        }
+    }
+
+    // How many cells each emoji of a section takes: its text's width plus a cell's margin around an emoji, for a
+    // snippet, 1 for anything else. Null for a section without a snippet: one cell each.
+    private List<int>? SpansOf(EmojiCategory section)
+    {
+        if (!section.Emojis.Any(emoji => emoji.IsSnippet))
+        {
+            return null;
+        }
+
+        Font font = this.SnippetFont;
+        int cellSize = this.CellSize;
+        int margin = cellSize - this.EmojiSize;
+        return [.. section.Emojis.Select(emoji =>
+        {
+            if (!emoji.IsSnippet)
+            {
+                return 1;
+            }
+
+            if (!this.snippetWidths.TryGetValue(emoji.Text, out int width))
+            {
+                width = TextRenderer.MeasureText(emoji.Text, font, Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
+                this.snippetWidths[emoji.Text] = width;
+            }
+
+            return Math.Max(1, (width + margin + cellSize - 1) / cellSize);
+        })];
     }
 
     protected override void OnResize(EventArgs e)
@@ -923,6 +1001,7 @@ internal sealed class EmojiGrid : Control
             this.bitmaps.Dispose();
             this.headerFont.Dispose();
             this.captionFont.Dispose();
+            this.snippetFont?.Dispose();
         }
 
         base.Dispose(disposing);
@@ -934,7 +1013,8 @@ internal sealed class EmojiGrid : Control
         sections.Select(section => new EmojiGridLayout.Section(
             section.Emojis.Count, MinRows: section.EmptyText is null ? 0 : 1, section.MaxRows,
             section.Captions is null ? null : this.CaptionedCellHeight,
-            section.SubCategories?.Select(subCategory => subCategory.Start).ToList(), this.LabelWidth(section))).ToList(),
+            section.SubCategories?.Select(subCategory => subCategory.Start).ToList(), this.LabelWidth(section),
+            this.SpansOf(section))).ToList(),
         this.ClientSize.Width - this.scrollBar.Width,
         this.ViewportHeight,
         this.CellSize,
@@ -1190,6 +1270,11 @@ internal sealed class EmojiGrid : Control
         {
             foreach ((int section, int index) in this.layout.CellsIn(Math.Max(0, top), bottom))
             {
+                if (this.sections[section].Emojis[index].IsSnippet)
+                {
+                    continue;
+                }
+
                 string text = this.ShownText(this.sections[section].Emojis[index]);
                 if (added.Add(text))
                 {

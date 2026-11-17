@@ -35,6 +35,7 @@ The app is resident: it lives in the notification area as long as it runs (`UI/T
 | Settings button ⚙ → `Show emoji sub-categories` | Checked while the emoji categories show their sub-categories — off by default: a click shows or hides them (see *Sub-Categories* below) |
 | Settings button ⚙ → `Show special characters` | Checked while the special characters' tab is shown: a click hides it or shows it again (see *Special Characters Tab* below) |
 | Settings button ⚙ → `Show special character sub-categories` | Checked while the special characters show their families as sub-categories — on by default: a click shows or hides them (see *Sub-Categories* below) |
+| Settings button ⚙ → `Show snippet groups ▸` | Every snippet group of the file, checked while shown: a click hides it or shows it again (see *Snippet Groups* below) |
 | Settings button ⚙ → `Show French names` | Checked while the details panel shows its French row: a click hides it or shows it again (see *Details Panel* below) |
 | Settings button ⚙ → `Highlight color…` | Windows' colour dialog: the colour highlighting the search's matches in the details panel (see *Details Panel* below) |
 | Settings button ⚙ → `Emoji zoom` | A numeric box with its arrows, `70%` … `400%`: each change zooms the emojis at once and is saved; the menu stays open (see *Emoji Zoom* below) |
@@ -103,11 +104,11 @@ The app is resident: it lives in the notification area as long as it runs (`UI/T
 - The close cross and the settings button belong to the tab strip (`UI/CategoryTabStrip.cs`) and
   are never greyed by a search. The cross turns Windows red on hover; the settings button's menu is a
   `ContextMenuStrip` shown under it, owned by `MainForm`.
-- The settings menu has **seven sections**, one per feature, in the window's order, separated by
+- The settings menu has **eight sections**, one per feature, in the window's order, separated by
   lines and **untitled** (`MainForm.CreateSettingsMenu`): *frequently used* (`Show frequently used`,
   `Clear frequently used`), *custom groups* (`New group…`, `Show groups ▸`), *emoji categories* (`Show
   emoji sub-categories`), *special characters* (`Show special characters`, `Show special character
-  sub-categories`), *details panel* (`Show
+  sub-categories`), *snippet groups* (`Show snippet groups ▸`), *details panel* (`Show
   French names`, `Highlight color…`, `Emoji zoom`, `Always show skin tone`), *window* (`Reset window size`, `Window opacity ▸`, `Acrylic veil ▸`), *app* (`Open app folder`,
   `Start with Windows`, `Check for emoji updates…`, `Reset all settings…`). A new item joins the section of its feature; the labels say their
   subject on their own.
@@ -131,7 +132,7 @@ The app is resident: it lives in the notification area as long as it runs (`UI/T
   in place of the default. Not at exit: Windows shutting down or the Task Manager may end the app
   without running its code. A move, or a drag to a monitor of another scale, saves nothing.
 - `settings.json` is the app's **shared settings file** (`Data/SettingsFile.cs`): `{ "windowWidth":
-  …, "windowHeight": …, "trayEmoji": …, "showFrequent": …, "showSpecial": …, "showEmojiSubcategories": …, "showSpecialSubcategories": …, "showFrench": …, "highlightColor": …, "opacity": …,
+  …, "windowHeight": …, "trayEmoji": …, "showFrequent": …, "showSpecial": …, "showEmojiSubcategories": …, "showSpecialSubcategories": …, "hiddenSnippetGroups": […], "showFrench": …, "highlightColor": …, "opacity": …,
   "acrylicVeil": …, "skinTone": …, "alwaysShowSkinTone": …, "emojiZoom": … }`;
   a write keeps the keys it does not
   know. Written through `settings.json.new` then a replace, the emojis as themselves
@@ -398,7 +399,7 @@ launch the app at sign-in, hidden in the notification area. Off by default.
 
 ## Categories and Insertion
 
-- **Categories** come from `Data/EmojiCatalog.cs` only — the frequent, custom and special characters' tabs aside (see *Frequent Tab*, *Custom Tab*, *Special Characters Tab*): seven tabs in the Win+; order, then
+- **Categories** come from `Data/EmojiCatalog.cs` only — the frequent, custom, special characters' and snippet groups' tabs aside (see *Frequent Tab*, *Custom Tab*, *Special Characters Tab*, *Snippet Groups*): seven tabs in the Win+; order, then
   **Flags** (a flag, `E7C1`) — the special characters' tab after it —, the Emojibase data of `emoji-data\` next to the exe (see *Emoji
   Data* below). Left out: components. The skin-tone variants are no emojis of their own: each one is kept on its
   emoji (`Emoji.Variants`, see *Skin Tones*). An emoji newer than the system font is kept (a box).
@@ -571,11 +572,11 @@ Always enabled.
 
 - **Confirmation**: Yes / No, **No the default**, the warning icon, listing what is lost — the custom
   groups, the counters, the window size and opacity, the emoji zoom, the tray emoji and the details panel's settings, the
-  skin tones, the special characters' list (back to the default one), the search synonyms (back to the default list), Start with Windows, the downloaded emoji data (back to the **embedded** version, named:
+  skin tones, the special characters' list (back to the default one), the snippet groups (back to the default ones, every one shown), the search synonyms (back to the default list), Start with Windows, the downloaded emoji data (back to the **embedded** version, named:
   `EmojiDataFolder.EmbeddedVersion`), the downloaded flag images (back to the embedded Twemoji version,
   `FlagImages.EmbeddedVersion`), the image cache — and saying the app restarts.
 - **What is deleted** (`AppReset.DeleteAll`), next to the exe: `settings.json`, `usage.json`,
-  `custom-groups.json`, `skin-tones.json`, `special-characters.json`, `synonyms.json` and their temporary files (`TemporaryFileName`), the whole
+  `custom-groups.json`, `skin-tones.json`, `special-characters.json`, `snippet-groups.json`, `synonyms.json` and their temporary files (`TemporaryFileName`), the whole
   `cache\`, `emoji-data\`, `flag-images\` and `flag-images.new\` folders; in the Startup folder, the
   **startup shortcut** and the Task Manager's value —
   **only when the shortcut targets this exe**, disabled or not (`StartupShortcut.DisableForThisExe`): a
@@ -715,7 +716,7 @@ section reading `Create a group from ⚙ → New group…`; while every group is
 
 ## Special Characters Tab
 
-The last tab, **Special characters** (*Characters*, `E8C1`), offers the characters hard to type on a
+The tab after the flags, **Special characters** (*Characters*, `E8C1`), offers the characters hard to type on a
 keyboard — ©, «, —, É, €, ±… —, in **one section** whose sub-categories are the file's **families**
 (see *Sub-Categories*) (origin:
 `workfiles/20261022-special-characters-tab.md`). They are inserted, searched, copied and added to the
@@ -746,9 +747,9 @@ custom groups like the emojis.
   no sub-category; no character at all → no tab.
 - An edit is read at the **next launch**; `Open app folder` finds the file. `Reset all settings…`
   deletes it: the default comes back at the restart (see *Reset All Settings*).
-- **One tab, last**, after the catalog's seven, over **one section**, `Special characters`
-  (`MainForm.SpecialHeader`; `SpecialCharacters.Load` builds it, `MainForm.TabOf` / `SectionOf`,
-  `FirstSpecialSection`, `SpecialTab`). The window's minimum width counts it.
+- **One tab**, after the catalog's eight — the snippet groups' after it (see *Snippet Groups*) —, over
+  **one section**, `Special characters` (`MainForm.SpecialHeader`; `SpecialCharacters.Load` builds it,
+  `MainForm.TabOf` / `SectionOf`, `FirstSpecialSection`). The window's minimum width counts it.
 - **Hidden**: `Show special characters`, in the settings menu's *special characters* section, checked
   while shown, no confirmation, saved as `showSpecial` in `settings.json`
   (`SettingsFile.ReadShowSpecial`; missing or unreadable → shown). Hidden, the tab leaves the strip and
@@ -780,6 +781,70 @@ custom groups like the emojis.
   `SpecialCharacters.Load` and `EmojiSearch.Find` by reflection on the dll of a **copy** of the build
   folder (`APP_CONTEXT_BASE_DIRECTORY`, see *Reset All Settings*), and sees the tab by typing a search
   into the box (`WM_SETTEXT`) and capturing the window (`PrintWindow`).
+
+## Snippet Groups
+
+**Snippet groups** are named lists of **snippets** — short texts awkward to type, one character or several
+(```` ```cs ````, `` ` ``, `=>`) —, one tab each after the special characters' (origin:
+`workfiles/20261116-snippet-groups.md`). A snippet behaves like a special character, its drawing aside.
+
+- **`snippet-groups.json`, next to the exe** (`Data/SnippetGroups.cs`), **the user's to edit**: `{ "groups": [ {
+  "name", "icon", "snippets": [ { "text", "name", "frenchName", "aliases" } ] } ] }`, camelCase, the texts as
+  themselves; comments and trailing commas are read. A group is a **flat list**, no families.
+  - `name`: its tab's tooltip, its section's header and the key of its visibility.
+  - `icon`: its tab glyph, a code point of Segoe Fluent Icons in hex, in the private use area (`E000`–`F8FF`);
+    missing or otherwise → `SnippetGroups.DefaultIcon`, `E943` (*Code*).
+- **Its default** is embedded (`Data/SnippetGroups.json`, `EmbeddedResource`): one group, **`Developer`** — the code
+  blocks ```` ```cs ````, ```` ```js ````, ```` ```ts ````, ```` ```xml ```` first, then ```` ``` ````, `` ` ``,
+  ```` ```json ````, ```` ```bash ````, ```` ```powershell ````, ```` ```sql ````, `~`, `|`, `\`, `{}`, `[]`, `=>`, `->`,
+  `!=`, `&&`, `||`, `??` —, 21 snippets.
+- **At launch** (`SnippetGroups.Load`), exactly as `special-characters.json` (see *Special Characters Tab*): missing →
+  written from the default, then used — an existing install gets *Developer* too —; valid → used as it is, **never
+  rewritten**; invalid — not JSON, or no `groups` list — → **kept as it is**, the default used in memory, a
+  **warning** on the window's first show (`MainForm.InvalidSpecialText`, after the special characters' and the
+  synonyms'); unreadable, or a folder that cannot be written → the default in memory, never an error.
+- **Lenient inside a valid file**: a snippet without `text`, or whose text holds a line break, is left out — a
+  snippet is **one line**: no line break is ever typed, so no chat app sends a message —; a text given twice, in its
+  group or another, keeps its first entry; a group without a name, or left without a snippet, has no tab.
+- An edit is read at the **next launch**; `Open app folder` finds the file. `Reset all settings…` deletes it and its
+  `.tmp`: the default comes back at the restart.
+- **One tab and one section per shown group**, after the special characters', in the file's order
+  (`MainForm.ShownSnippetSections`, `FirstSnippetSection`); from the catalog on, every tab has one section, so
+  `TabOf` / `SectionOf` map them 1:1. The window's minimum width counts the tabs.
+- **Hidden** — no confirmation, the same setting both ways:
+  - `Show snippet groups ▸`, the settings menu's *snippet groups* section (✂️, `MenuIcons.SnippetGroups`): every
+    group, checked while shown; greyed while the file has none (`MainForm.FillShowSnippetGroups`).
+  - `Hide group` in the **"…" button** of a group's header (`EmojiCategory.HasMenu`, 🙈), never in search mode
+    (`MainForm.SnippetGroupOf`).
+  - Saved as `hiddenSnippetGroups` in `settings.json`, the names (`SettingsFile.ReadHiddenSnippetGroups` /
+    `WriteHiddenSnippetGroups`); missing or unreadable → every group shown. A name the file no longer has is ignored —
+    a group renamed in the file comes back shown.
+  - Hidden, its tab leaves the strip and its section the grid **and the search results**
+    (`MainForm.SetSnippetGroupHidden`); its snippets keep counting, and a custom group or the frequent section still
+    shows them.
+- **A snippet is an `Emoji`** with `IsText` and `IsSnippet` set, built as a special character is
+  (`SpecialCharacters.CreateText`): names, aliases as tags, keywords, symbol keywords, character keys — the text
+  itself when it holds a symbol, so ```` ```cs ```` typed whole finds it first. Searched **after the special
+  characters, before the catalog** (`MainForm.SearchedSections`), near mode included. Inserted bare, counted,
+  copied, put in a custom group (`emojisByText`, after the special characters) like a special character; **no `Use as
+  tray icon`**.
+- **Wide cells** (`UI/EmojiGridLayout.cs`, `Section.Spans`): a snippet takes as many cells as its text needs — its
+  width in the snippets' font plus a cell's margin around an emoji (`EmojiGrid.SpansOf`, widths cached per font) —,
+  at least 1, at most the section's columns. Rows are **packed**: a new row before an item that does not fit. Each
+  item keeps its starting column: `CellBounds`, `HitTest` and `Insertion` read it; `Below` / `Above` go to the item
+  of the next row covering the current one's **centre**; `MaxRows` counts the items its packed rows hold. A section
+  without a snippet has no spans: one cell each, as before. Wherever a snippet shows — its group, the search results,
+  the frequent section, a custom group.
+- **Drawn straight** by the grid (`EmojiGrid.PaintSnippet`), never through the bitmap cache — nor pre-rendered, nor
+  in the cache's key: `Segoe UI` at `TextFontScale` of the zoomed emoji size, in pixels (`EmojiGrid.SnippetFont`),
+  centred, raised by `TextRaiseScale`, single line, an ellipsis when clamped; at the top of a captioned cell, its
+  count under it.
+- **Details panel**: its large view stays the square — the text shrunk to fit it (`EmojiRenderer.RenderSnippet`,
+  GDI+), the panel's height unchanged.
+- An agent checking them calls `SnippetGroups`, `SettingsFile`, `EmojiGridLayout`, `EmojiSearch.Find` and `AppReset`
+  by reflection on the dll of a **copy** of the build folder (`APP_CONTEXT_BASE_DIRECTORY`), and sees the tab by
+  running `MainForm` in its own `pwsh -Sta` process, typing a search (`n:cs`) into the box and capturing the window
+  (`PrintWindow`).
 
 ## Sub-Categories
 
@@ -1185,7 +1250,7 @@ Every **action and toggle** of every menu shows an icon in front of its text, a 
 
 - **Which entries**: the actions and toggles of the settings menu, an emoji's right-click menu, the "…" menus of the
   frequent section and of a group, the tray icon's menu — and every submenu naming a subject (`Show groups ▸`,
-  `Window opacity ▸`, `Acrylic veil ▸`, `Add to ▸`, `Skin tone ▸`, `First person ▸` / `Second person ▸`) —, a new one
+  `Show snippet groups ▸`, `Window opacity ▸`, `Acrylic veil ▸`, `Add to ▸`, `Skin tone ▸`, `First person ▸` / `Second person ▸`) —, a new one
   included. Never a submenu's **values** (the percentages, `Acrylic`, the group names, `Use default tone`, the tones).
   A **colour item** keeps its swatch (shared RULES.md § Colour Items), the tones theirs.
 - **One meaning, one icon**: a `MenuIcons` constant per meaning, shared by every entry showing it — the frequent tab's

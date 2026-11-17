@@ -7,6 +7,11 @@ namespace EmojiSelector.UI;
 /// cells (<see cref="Section.RowHeight"/>). Each section starts on a new row.
 /// </summary>
 /// <remarks>
+/// A section with <b>spans</b> (<see cref="Section.Spans"/>) gives an item several cells side by side — a snippet's
+/// text wider than a cell —: its rows are packed, a new row starting before an item that does not fit, and each item
+/// keeps the column it starts at. Without spans, every item is one cell and its column is its place in its row.
+/// </remarks>
+/// <remarks>
 /// A section with <b>sub-categories</b> (<see cref="Section.Breaks"/>) starts a new row at each of them, and leaves
 /// its label column on its left — <see cref="Section.LabelWidth"/>, its own: it holds fewer columns. A sub-category
 /// longer than a row continues on the next ones.
@@ -24,6 +29,10 @@ internal sealed class EmojiGridLayout
     private readonly int[][] rowStarts;
     private readonly int width;
 
+    // Each item's span and starting column, for a section with spans; null for the others.
+    private readonly int[]?[] spans;
+    private readonly int[]?[] columnStarts;
+
     /// <param name="sections">Each section's emoji count and row bounds, in order.</param>
     /// <param name="width">The width the cells fit in, padding included.</param>
     /// <param name="viewportHeight">The visible height: the content is tall enough to bring the last header to the top.</param>
@@ -39,10 +48,30 @@ internal sealed class EmojiGridLayout
         this.lefts = [.. sections.Select(section => padding + LabelColumn(section))];
         this.columns = [.. sections.Select(section => Math.Max(1, (width - 2 * padding - LabelColumn(section)) / cellSize))];
 
+        // A span never wider than its section's row: a narrow window clamps it.
+        this.spans = [.. sections.Select((section, index) => section.Spans is null ? null
+            : Enumerable.Range(0, section.Count)
+                .Select(item => Math.Clamp(item < section.Spans.Count ? section.Spans[item] : 1, 1, this.columns[index]))
+                .ToArray())];
+
         // A section with a row limit shows only the emojis its rows hold: more or fewer as the columns change.
-        this.counts = [.. sections.Select((section, index) =>
-            section.MaxRows is int maxRows ? Math.Min(section.Count, maxRows * this.columns[index]) : section.Count)];
-        this.rowStarts = [.. sections.Select((section, index) => RowStartsOf(section.Breaks, this.counts[index], this.columns[index]))];
+        this.counts = new int[this.sections.Length];
+        this.rowStarts = new int[this.sections.Length][];
+        this.columnStarts = new int[]?[this.sections.Length];
+        for (int section = 0; section < this.sections.Length; section++)
+        {
+            (List<int> starts, this.columnStarts[section]) = Pack(
+                this.sections[section].Breaks, this.sections[section].Count, this.columns[section], this.spans[section]);
+            this.counts[section] = this.sections[section].Count;
+            if (this.sections[section].MaxRows is int maxRows && starts.Count > maxRows)
+            {
+                this.counts[section] = starts[maxRows];
+                starts.RemoveRange(maxRows, starts.Count - maxRows);
+            }
+
+            this.rowStarts[section] = [.. starts];
+        }
+
         this.headerTops = new int[this.counts.Length];
         this.cellsTops = new int[this.counts.Length];
 
@@ -82,9 +111,9 @@ internal sealed class EmojiGridLayout
     {
         int row = this.RowOf(section, index);
         return new(
-            this.lefts[section] + (index - this.rowStarts[section][row]) * this.CellSize,
+            this.lefts[section] + this.ColumnOf(section, index) * this.CellSize,
             this.cellsTops[section] + row * this.RowHeight(section),
-            this.CellSize,
+            this.SpanOf(section, index) * this.CellSize,
             this.RowHeight(section));
     }
 
@@ -129,7 +158,7 @@ internal sealed class EmojiGridLayout
                     return null;
                 }
 
-                return column < this.RowLength(section, row) ? (section, this.rowStarts[section][row] + column) : null;
+                return this.ItemAt(section, row, column) is int index ? (section, index) : null;
             }
         }
 
@@ -159,9 +188,27 @@ internal sealed class EmojiGridLayout
         }
 
         int row = Math.Clamp((point.Y - this.cellsTops[section]) / rowHeight, 0, rows - 1);
-        int column = Math.Clamp((point.X - this.lefts[section] + this.CellSize / 2) / this.CellSize, 0, this.RowLength(section, row));
-        return (this.rowStarts[section][row] + column,
-            new Point(this.lefts[section] + column * this.CellSize, this.cellsTops[section] + row * rowHeight));
+        int start = this.rowStarts[section][row];
+        int length = this.RowLength(section, row);
+
+        // The gaps: before each item of the row, then after its last one — the nearest, the right one on a tie.
+        int best = 0;
+        int bestX = 0;
+        int bestDistance = int.MaxValue;
+        for (int gap = 0; gap <= length; gap++)
+        {
+            int column = gap < length
+                ? this.ColumnOf(section, start + gap)
+                : this.ColumnOf(section, start + length - 1) + this.SpanOf(section, start + length - 1);
+            int x = this.lefts[section] + column * this.CellSize;
+            int distance = Math.Abs(point.X - x);
+            if (distance <= bestDistance)
+            {
+                (best, bestX, bestDistance) = (gap, x, distance);
+            }
+        }
+
+        return (start + best, new Point(bestX, this.cellsTops[section] + row * rowHeight));
     }
 
     /// <summary>The sections' cells overlapping the band [top, bottom), for painting the visible ones only.</summary>
@@ -213,13 +260,13 @@ internal sealed class EmojiGridLayout
         cell.Index > 0 ? (cell.Section, cell.Index - 1) : this.LastOf(this.PreviousNonEmpty(cell.Section));
 
     /// <summary>
-    /// The emoji one row below <paramref name="cell"/>, same column: the next section's first row after a section's
-    /// last row; a shorter row gives its last emoji. Null on the grid's last row.
+    /// The emoji one row below <paramref name="cell"/>, under its centre's column: the next section's first row after a
+    /// section's last row; a shorter row gives its last emoji. Null on the grid's last row.
     /// </summary>
     public (int Section, int Index)? Below((int Section, int Index) cell)
     {
         int row = this.RowOf(cell.Section, cell.Index);
-        int column = cell.Index - this.rowStarts[cell.Section][row];
+        double column = this.CentreOf(cell.Section, cell.Index);
         if (row + 1 < this.rowStarts[cell.Section].Length)
         {
             return (cell.Section, this.CellOfRow(cell.Section, row + 1, column));
@@ -230,13 +277,13 @@ internal sealed class EmojiGridLayout
     }
 
     /// <summary>
-    /// The emoji one row above <paramref name="cell"/>, same column: the previous section's last row above a
-    /// section's first row; a shorter row gives its last emoji. Null on the grid's first row.
+    /// The emoji one row above <paramref name="cell"/>, over its centre's column: the previous section's last row above
+    /// a section's first row; a shorter row gives its last emoji. Null on the grid's first row.
     /// </summary>
     public (int Section, int Index)? Above((int Section, int Index) cell)
     {
         int row = this.RowOf(cell.Section, cell.Index);
-        int column = cell.Index - this.rowStarts[cell.Section][row];
+        double column = this.CentreOf(cell.Section, cell.Index);
         if (row > 0)
         {
             return (cell.Section, this.CellOfRow(cell.Section, row - 1, column));
@@ -285,35 +332,87 @@ internal sealed class EmojiGridLayout
         return found >= 0 ? found : Math.Max(0, ~found - 1);
     }
 
-    // The emoji of a row at a column; a shorter row gives its last emoji.
-    private int CellOfRow(int section, int row, int column) =>
-        this.rowStarts[section][row] + Math.Min(column, this.RowLength(section, row) - 1);
+    // The emoji of a row covering a column — a fractional one, an item's centre; a shorter row gives its last emoji.
+    private int CellOfRow(int section, int row, double column) =>
+        this.ItemAt(section, row, (int)Math.Floor(column)) ?? this.rowStarts[section][row] + this.RowLength(section, row) - 1;
+
+    // The item of a row covering a column; null past the row's end.
+    private int? ItemAt(int section, int row, int column)
+    {
+        int start = this.rowStarts[section][row];
+        int length = this.RowLength(section, row);
+        if (this.columnStarts[section] is not int[] columns)
+        {
+            return column >= 0 && column < length ? start + column : null;
+        }
+
+        for (int index = start; index < start + length; index++)
+        {
+            if (column >= columns[index] && column < columns[index] + this.SpanOf(section, index))
+            {
+                return index;
+            }
+        }
+
+        return null;
+    }
+
+    // The column an item starts at, in its row.
+    private int ColumnOf(int section, int index) =>
+        this.columnStarts[section] is int[] columns ? columns[index] : index - this.rowStarts[section][this.RowOf(section, index)];
+
+    // The cells an item takes side by side: 1 without spans.
+    private int SpanOf(int section, int index) => this.spans[section] is int[] spans ? spans[index] : 1;
+
+    // The column at an item's horizontal centre, the one the row above or below is read at.
+    private double CentreOf(int section, int index) => this.ColumnOf(section, index) + this.SpanOf(section, index) / 2.0;
 
     // A section's label column: none without sub-categories.
     private static int LabelColumn(Section section) => section.Breaks is null ? 0 : section.LabelWidth;
 
-    // The first emoji of each row: a new row every columns emojis, and at every break — a sub-category's first emoji.
-    private static int[] RowStartsOf(IReadOnlyList<int>? breaks, int count, int columns)
+    // The first emoji of each row — a new row every columns emojis, and at every break: a sub-category's first emoji —,
+    // and with spans each item's starting column: a new row before an item that does not fit in what is left.
+    private static (List<int> Starts, int[]? Columns) Pack(IReadOnlyList<int>? breaks, int count, int columns, int[]? spans)
     {
         var starts = new List<int>();
+        int[]? columnStarts = spans is null ? null : new int[count];
         int[] bounds = [.. (breaks ?? []).Where(start => start > 0 && start < count).Prepend(0).Distinct().Order(), count];
         for (int run = 0; run + 1 < bounds.Length; run++)
         {
-            for (int start = bounds[run]; start < bounds[run + 1]; start += columns)
+            if (spans is null)
             {
-                starts.Add(start);
+                for (int start = bounds[run]; start < bounds[run + 1]; start += columns)
+                {
+                    starts.Add(start);
+                }
+
+                continue;
+            }
+
+            int used = 0;
+            for (int index = bounds[run]; index < bounds[run + 1]; index++)
+            {
+                if (index == bounds[run] || used + spans[index] > columns)
+                {
+                    starts.Add(index);
+                    used = 0;
+                }
+
+                columnStarts![index] = used;
+                used += spans[index];
             }
         }
 
-        return [.. starts];
+        return (starts, columnStarts);
     }
 
     /// <summary>
     /// A section's size: its emoji count, at least <paramref name="MinRows"/> rows (room for a message when it is
     /// empty), at most <paramref name="MaxRows"/> when set; its cells <paramref name="RowHeight"/> high when set.
     /// <paramref name="Breaks"/>, when set, holds its sub-categories' first emojis: each one starts a row, its label
-    /// column — <paramref name="LabelWidth"/> wide — left on their left.
+    /// column — <paramref name="LabelWidth"/> wide — left on their left. <paramref name="Spans"/>, when set, holds
+    /// each item's width in cells — 1 for a square one —, clamped to the row.
     /// </summary>
     public readonly record struct Section(int Count, int MinRows = 0, int? MaxRows = null, int? RowHeight = null,
-        IReadOnlyList<int>? Breaks = null, int LabelWidth = 0);
+        IReadOnlyList<int>? Breaks = null, int LabelWidth = 0, IReadOnlyList<int>? Spans = null);
 }
