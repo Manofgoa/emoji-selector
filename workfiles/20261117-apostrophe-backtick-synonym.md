@@ -33,17 +33,22 @@ nothing and is left out; and a typed word holding a symbol never expands (`Emoji
   **symbol**, folded (`EmojiSearch.Fold`). The symbols of a group are equivalent among themselves — two at least —, its
   words among themselves, as today; a group may hold either or both. Any other entry holding a symbol (`:)`, `<<`,
   `d'or`) is still left out: one character for one keeps the highlight's positions right.
-- **Proposed behaviour — a character equivalence, not a word synonym**: every character of a symbol group is read as
+- **A character equivalence, not a word synonym**: every character of a symbol group is read as
   the group's **first** symbol, on **both sides** of the search — the typed word, and an emoji's character keys and
   symbol keywords —, and in the details panel's highlight (`MatchSpans`'s folded text). It extends `Fold` with the
   user's groups, the way `Fold` already reads `’` as `'` (that one stays in the code). So:
   - `'` and `` ` `` are **the same character** for the search, both ways (*Symmetry* below);
   - their finds are **direct matches**, ranked by the existing keys in the `Search results` section — not the
-    `Synonyms` section, whose finds come after every direct one (see the open question: with that section, `'` would
-    list every catalog emoji holding an apostrophe — many French tags, *médaille d’or*… — before the first code block).
+    `Synonyms` section, whose finds come after every direct one: `'` would list every catalog emoji holding an
+    apostrophe — many French tags, *médaille d’or*… — before the first code block.
 - **Whatever the snippets file**: a snippet or special character the user added follows. But an **existing**
-  `synonyms.json` is never rewritten (*Synonyms*, as `special-characters.json`): it lacks the new group until the user
-  adds it or runs `Reset all settings…` — see the open question.
+  `synonyms.json` is never rewritten (*Synonyms*, as `special-characters.json`), and the rule holds: it lacks the new
+  group until the user adds it by hand or runs `Reset all settings…`. The README says so.
+- **The details panel's synonyms row** lists the symbol equivalents too: an emoji with a **character key that is a
+  group's symbol** (an alias or its text, typed whole — `` ` ``'s `` ` ``, `‘` and `’`'s `'`) gets the group's other
+  symbols, after its word synonyms, in the file's order: `` ` `` → `≈ '`, `‘` / `’` → `` ≈ ` ``. A symbol only
+  **inside** a keyword (*o’clock*, ```` ```cs ````) adds nothing: every clock would show `` ≈ ` ``.
+  (`SearchSynonyms.SynonymsOf`.)
 - The word synonyms are unchanged: the trigger (2 letters, a start), the whole-word match, the `Synonyms` section.
 
 ### A snippet's text among its symbol keywords
@@ -100,6 +105,8 @@ The behaviours below are checked by reflection on the dll of a **copy** of the b
 |---|---|---|
 | `SearchSynonyms.Parse`: a one-symbol entry kept as a symbol; `:)`, `<<`, `d'or` left out; a symbol group under two symbols left out; a mixed group keeps both its words and its symbols | Reflection on a copy | Create |
 | The embedded `Synonyms.json` holds the `'` / `` ` `` group | Reflection on a copy | Create |
+| `SearchSynonyms.SynonymsOf`: `` ` `` → `'`, `’` → `` ` ``; a clock (*o’clock*) and ```` ```cs ```` get no symbol | Reflection on a copy | Create |
+| The details panel's row on the `` ` `` snippet: `≈ '` | Window capture (`PrintWindow`) | Create |
 | `EmojiSearch.Find` with `SearchSynonyms.Empty`: `'` and `` ` `` stay distinct, as today | Reflection on a copy | Create |
 | `EmojiSearch.Find` with `'`: `‘` `’` then `` ` `` then ```` ``` ```` then the code blocks, before the catalog | Reflection on a copy | Create |
 | `EmojiSearch.Find` with `=`: `=>` and `!=` found; with `>`: `->` and `=>` | Reflection on a copy | Create |
@@ -118,12 +125,10 @@ The behaviours below are checked by reflection on the dll of a **copy** of the b
 - [x] ~~Order: `‘` `’`, then `` ` ``, then the code blocks, then the catalog's apostrophes — fine?~~ → Yes, the existing
   ranking's order
 - [x] ~~Where does the `'` ⇔ `` ` `` equivalence live?~~ → In `synonyms.json`
-- [ ] Symbol groups' finds: **direct matches** (a character equivalence, the validated order kept), or the **`Synonyms`
-  section** like the word synonyms (after every direct match: the catalog's apostrophes before the code blocks)?
-- [ ] The user's **existing** `synonyms.json` is never rewritten: leave it (the group added by hand, or `Reset all
-  settings…`), or add the `'` / `` ` `` group to it **once**, when missing — a deliberate exception to the rule?
-- [ ] The details panel's **synonyms row**: should it list an emoji's symbol equivalents too (`` ` `` → `≈ '`), or
-  stay with the word synonyms?
+- [x] ~~Symbol groups' finds: direct matches, or the `Synonyms` section?~~ → Direct matches (a character equivalence)
+- [x] ~~The user's existing `synonyms.json`: leave it, or add the group once?~~ → Leave it: the rule holds — the group
+  added by hand, or `Reset all settings…`
+- [x] ~~The details panel's synonyms row: symbol equivalents too?~~ → Yes
 
 ---
 
@@ -159,6 +164,12 @@ one-symbol entries and symbol groups in `synonyms.json`, the default holding `["
 equivalence on both sides of the search (direct matches), not a word synonym. Three new open questions: the section of
 the finds, the existing user file, the details panel's row.
 
+### Iteration 4 — 2026-11-17
+
+Answered: the symbol groups' finds are direct matches; the user's existing `synonyms.json` is left alone (the rule
+holds); the details panel's synonyms row lists the symbol equivalents too — for a character key that is a group's
+symbol, not a symbol inside a keyword. No open question left.
+
 ---
 
 ## Implementation Log
@@ -184,7 +195,8 @@ Questions asked by the agent during design, with user responses.
 | 1 | Scoping batch: which snippets `'` finds, mechanism, order against `‘` `’`, depth | Not answered as such — "`'` should simply be an alias / synonym of `` ` ``" | 2026-11-17 |
 | 2 | Open questions: code blocks with a language, symmetry, order | Every snippet's text a symbol keyword; both ways; the existing order | 2026-11-17 |
 | 3 | Would the `'` ⇔ `` ` `` mapping live in `Synonyms.json`? (user) — Answered: no in the current design (entries are letters and digits only, a typed symbol never expands, synonym finds go to their own section); asked: in `Fold` or a symbol equivalence in `synonyms.json`? | In `synonyms.json` | 2026-11-17 |
-| 4 | Symbol groups: direct matches or the `Synonyms` section; existing `synonyms.json`; details panel's row | | 2026-11-17 |
+| 4 | Symbol groups: direct matches or the `Synonyms` section; existing `synonyms.json`; details panel's row | Direct matches; leave the file; yes, the row lists them | 2026-11-17 |
+| 5 | Go: scope (No / Code / Code, tests and docs) and where (current checkout / worktree) | | 2026-11-17 |
 
 ---
 
