@@ -63,8 +63,10 @@ internal static class EmojiSearch
     /// <see cref="SearchResults.Direct"/>: every typed word matched on its own. <see cref="SearchResults.ViaSynonyms"/>:
     /// a typed word matching nothing in the emoji matched through its <paramref name="synonyms"/> — a word of a group it
     /// starts, as a whole keyword word (see <see cref="SearchSynonyms.AlternativesOf"/>). An emoji is in one list only.
-    /// Given a <paramref name="useOrder"/> (<see cref="EmojiUsage.UseOrder"/>), each list puts the used emojis first,
-    /// in that order, whatever their match; the others after them, ranked by their match.
+    /// Each list puts the <b>exact</b> matches first — every typed word matched by a character key or a whole keyword
+    /// word —, then the others (a word start, a word containing it). Given a <paramref name="useOrder"/>
+    /// (<see cref="EmojiUsage.UseOrder"/>), each group puts its used emojis first, in that order; the others after them,
+    /// ranked by their match.
     /// </summary>
     public static SearchResults Find(
         IReadOnlyList<EmojiCategory> categories,
@@ -80,14 +82,15 @@ internal static class EmojiSearch
 
         IReadOnlyList<string>[] alternatives = AlternativesOf(typed, synonyms);
 
-        // OrderBy is a stable sort: equal ranks keep the catalog order. The used emojis first, the most used first;
-        // the unused ones share the last place.
+        // OrderBy is a stable sort: equal ranks keep the catalog order. The exact matches first; in each group, the used
+        // emojis first, the most used first; the unused ones share the group's last place.
         var ranked = categories
             .SelectMany(category => category.Emojis)
             .Select(emoji => (Emoji: emoji, Rank: RankOf(emoji, typed, alternatives, synonyms)))
             .Where(result => result.Rank is not null)
             .Select(result => (result.Emoji, Rank: result.Rank!.Value))
-            .OrderBy(result => useOrder is not null && useOrder.TryGetValue(result.Emoji.Text, out int used) ? used : int.MaxValue)
+            .OrderBy(result => result.Rank.WorstTier <= Exact ? 0 : 1)
+            .ThenBy(result => useOrder is not null && useOrder.TryGetValue(result.Emoji.Text, out int used) ? used : int.MaxValue)
             .ThenBy(result => result.Rank.WorstTier)
             .ThenByDescending(result => result.Rank.LowestCoverage)
             .ThenByDescending(result => result.Rank.NameMatches)
