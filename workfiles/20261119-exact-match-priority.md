@@ -119,6 +119,10 @@ front of `EmojiSearch.Find`'s order.
 Several typed words: a result is exact only when every typed word matches exactly — the worst tier, as the ranking
 already reads it. Every open question resolved.
 
+### Iteration 3 — 2026-11-19 — ✅ Implemented
+
+Go given: code, checks and documentation, in a worktree (`feature/exact-match-priority`).
+
 ---
 
 ## Implementation Log
