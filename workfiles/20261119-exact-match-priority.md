@@ -123,6 +123,29 @@ already reads it. Every open question resolved.
 
 Go given: code, checks and documentation, in a worktree (`feature/exact-match-priority`).
 
+### Iteration 4 — 2026-11-19 — 🧭 Implementation choices
+
+No divergent choice: the code is the frozen design — one key in front of `EmojiSearch.Find`'s sort
+(`WorstTier <= Exact`). Noted while checking, inside the design:
+
+- `é` unused → **€** first: its alias `e` is a character key (`Character` tier), before the letters E (`Exact`). Used
+  ones (Ê) still lead the group.
+- `c` → the exact group also holds ¢ (alias `c`), ℃, ©️ and a few emojis with a whole word `c` in a keyword (🤷, 🍊);
+  😉 used comes right after them, first of the others.
+
+Checks, by reflection on a copy of the build (`EmojiSearch.Find`, the real emoji data, special characters and synonyms):
+
+| Text, used | First results |
+|---|---|
+| `é`, 😂 À ✅ used | € É È Ê Œ œ Æ æ 📧… — 😂 À ✅ no longer lead |
+| `é`, + Ê used | Ê € É È… |
+| `c`, Ç used | Ç © ¢ ℃… |
+| `c`, none used | © ¢ Ç ℃… |
+| `c`, 😉 © used | © ¢ Ç ℃ 🤷 🍊 ©️ **😉** 💿️… |
+| `chat noi` / `chat noir` | 🐈‍⬛ |
+| `bag`, 🚗 used | Synonyms: 🚗 first |
+| `c`, no use order (near mode) | © ¢ Ç… |
+
 ---
 
 ## Implementation Log
@@ -132,9 +155,9 @@ says so rather than staying blank.
 
 | Step | Iteration | Date | Notes |
 |---|---|---|---|
-| Code | | | |
-| Unit tests | | | No test project — reflection checks |
-| README | | | |
+| Code | 4 | 2026-11-19 | `EmojiSearch.Find`: the exact group first |
+| Unit tests | 4 | 2026-11-19 | No test project — reflection checks, see Iteration 4 |
+| README | 4 | 2026-11-19 | README, GLOSSARY (English and French), RULES.md § Search Box |
 
 ---
 
