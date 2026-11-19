@@ -927,12 +927,18 @@ The **search box** sits above the tab strip (`UI/MainForm.cs`); the matching and
   for ❓, `=` for 🟰, `OK` for 🆗, `月` for 🈷️. **One list written by hand**, keyed by the emoji's
   text without `FE0F`: Unicode's compatibility form gives only a few, and Emojibase lacks some
   (`=`, `$`). The catalog adds them to the emoji's tags, in both languages (see *Details Panel*).
-- **Used first**: every emoji or special character that has a counter (see *Frequent Tab*) comes before
-  every one without, **whatever its match**, in the frequent tab's order — the most used first, the most
+- **Exact first** (origin: `workfiles/20261119-exact-match-priority.md`): the **exact** matches — every typed word
+  matched by a character key or a whole keyword word (the `Character` or `Exact` tier below) — come before the
+  **others** — a word start, a word containing it —, used or not. `é` → the letters E (whole word `e`) and € (alias
+  `e`) before 😂 used, whose keywords only contain an `e`. Several typed words: exact only when every one is
+  (`chat noi` → the others until *noir* is typed whole).
+- **Used first**, inside each group: every emoji or special character that has a counter (see *Frequent Tab*)
+  comes before every one without, in the frequent tab's order — the most used first, the most
   recently used between equals (`EmojiSearch.Find`'s `useOrder`, from `EmojiUsage.UseOrder`). One use is
-  enough; `Remove from frequently used` takes it back. `c` → Ç first once used, though © matches better.
+  enough; `Remove from frequently used` takes it back. `c` → Ç first once used, though © matches better — both are
+  exact; 😉 used (*clin d'œil*, a word start) comes after every exact one.
   The results show no use count. **Not in near mode** (see *Near Mode* below).
-- **Ranking** — the unused ones, and the used ones between equals —, in tiers: one of the emoji's **characters or emoticons**, typed whole (`Character`) →
+- **Ranking** — the unused ones of each group, and the used ones between equals —, in tiers: one of the emoji's **characters or emoticons**, typed whole (`Character`) →
   the whole word → its start → anywhere else; then the share of the word covered; then a name before
   a tag. Several typed words: the worst tier, then the lowest coverage, then the most name matches.
   Ties keep the catalog order. `caca` → 💩 before 🥜 *cacahuète*; `1` → 1️⃣ first, `:)` → 🙂 first.
@@ -1021,8 +1027,8 @@ starting a word of a group also looks for the words of that group — `bag` and 
   `cardigan`), counted as a tag's whole word. An emoji is a result when every typed word matches, on its own or through
   a synonym.
 - **Two lists** (`SearchResults`): `Direct` — every typed word matched on its own —, then `ViaSynonyms` — a typed word
-  matched only through a synonym —; each ranked by the keys above, the used ones first in each, an emoji in one list
-  only.
+  matched only through a synonym —; each ranked by the keys above, the exact ones first in each — a synonym counting as
+  a whole word —, then the used ones first in each group, an emoji in one list only.
 - **Two sections** in search mode (`EmojiGrid.ShowSearchResults`): `Search results`, `No emoji found` when empty —
   **kept** even when synonyms found some —, then **`Synonyms`** (`EmojiGrid.SynonymsHeader`) while it holds an emoji:
   the real results never mix with them — `bag` → 👜 in the results, 🚗 in `Synonyms`. The selection goes to the grid's
