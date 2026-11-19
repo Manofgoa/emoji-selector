@@ -39,7 +39,8 @@ French).
 - A **synonym match** counts as `Exact` today (an alternative equal to a whole keyword word, `SynonymMatch`): the
   `Synonyms` section follows the same split with no extra rule — its exact ones first, then the others, each group by use
   (user's answer: same rule).
-- **Several typed words**: see Open Questions.
+- **Several typed words**: exact only when **every** typed word matches exactly — the worst tier decides, as the ranking
+  already does (`chat noi` → the other group until *noir* is typed whole).
 
 ## Order
 
@@ -94,8 +95,8 @@ No test project in the app (as for 20261109): the behaviour is checked by reflec
   tier); a word start and a word containing it are not.
 - [x] ~~Order inside the exact group?~~ → The used first, by use; then by tier (`c` → © and Ç by use, then *clin d'œil*).
 - [x] ~~Does the `Synonyms` section follow the same split?~~ → Yes, same rule.
-- [ ] Several typed words: is the result exact only when **every** word matches exactly (the worst tier, as the ranking
-  already does), or when **one** does?
+- [x] ~~Several typed words: is the result exact only when **every** word matches exactly (the worst tier, as the ranking
+  already does), or when **one** does?~~ → Every word: the worst tier decides.
 
 ---
 
@@ -112,6 +113,11 @@ Initial design from the user's request (`é`: the used emojis matching only by "
 batch: an exact group (`Character` or `Exact` tier) before the others, the use order inside each group, the `Synonyms`
 section alike. The exploration was one direct pass (the user judged the subject simple): the change is one sort key in
 front of `EmojiSearch.Find`'s order.
+
+### Iteration 2 — 2026-11-19
+
+Several typed words: a result is exact only when every typed word matches exactly — the worst tier, as the ranking
+already reads it. Every open question resolved.
 
 ---
 
@@ -138,7 +144,7 @@ Questions asked by the agent during design, with user responses.
 | 2 | Order inside the exact group? | Asked why "used first": for `c`, © and Ç both exact — the use decides between them; then the others like *clin d'œil* | 2026-11-19 |
 | 3 | Does the `Synonyms` section follow the same split? | Yes, same rule | 2026-11-18 |
 | 4 | Depth of the exploration? | Straightforward | 2026-11-18 |
-| 5 | Several typed words: exact when every word is exact, or one? | | |
+| 5 | Several typed words: exact when every word is exact, or one? | Every word exact | 2026-11-19 |
 
 ---
 
